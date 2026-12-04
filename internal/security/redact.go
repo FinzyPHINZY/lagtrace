@@ -27,6 +27,7 @@ var (
 	urlPattern = regexp.MustCompile(`"` + urlScheme + `[^\s"<>]*'[^\s"<>]*"|` +
 		urlScheme + `(?:` + apostropheUserinfo + `[^\s"'<>]*|[^\s"'<>]+)`)
 	nestedUserinfo = regexp.MustCompile(`(` + urlScheme + `)[^/?#]*@`)
+	nestedURLPart  = regexp.MustCompile(urlScheme + `|[?&#]`)
 	encodedMask    = url.QueryEscape(Mask)
 )
 
@@ -150,6 +151,58 @@ func (r *Redactor) escapeQueryComponent(value string) string {
 	return escaped
 }
 
+// maskNestedQueries keeps raw query separators intact for the outer URL parser.
+// Each literal nested scheme can start its own query, even inside a query value.
+func (r *Redactor) maskNestedQueries(s string) string {
+	var out strings.Builder
+	copied := 0
+	var awaitingQuery, inQuery bool
+	for _, part := range nestedURLPart.FindAllStringIndex(s, -1) {
+		start, end := part[0], part[1]
+		if start < copied {
+			continue
+		}
+		switch s[start] {
+		case '#':
+			awaitingQuery, inQuery = false, false
+			continue
+		case '?':
+			if !awaitingQuery {
+				continue
+			}
+			awaitingQuery, inQuery = false, true
+		case '&':
+			if !inQuery {
+				continue
+			}
+		default: // scheme://
+			awaitingQuery = true
+			continue
+		}
+		field := s[end:]
+		equals := strings.IndexAny(field, "=?&#")
+		if equals < 0 || field[equals] != '=' {
+			continue
+		}
+		name, err := url.QueryUnescape(field[:equals])
+		if _, sensitive := r.queryParams[strings.ToLower(name)]; err != nil || !sensitive {
+			continue
+		}
+		valueStart := end + equals + 1
+		out.WriteString(s[copied:valueStart])
+		out.WriteString(Mask)
+		copied = len(s)
+		if sep := strings.IndexAny(s[valueStart:], "&#"); sep >= 0 {
+			copied = valueStart + sep
+		}
+	}
+	if copied == 0 {
+		return s
+	}
+	out.WriteString(s[copied:])
+	return out.String()
+}
+
 // URLString redacts URLs and literal secrets embedded in diagnostic text.
 func (r *Redactor) URLString(s string) string {
 	s = urlPattern.ReplaceAllStringFunc(s, func(match string) string {
@@ -162,7 +215,8 @@ func (r *Redactor) URLString(s string) string {
 		// Mask it first, including userinfo with malformed percent escapes.
 		scheme, rest, _ := strings.Cut(match, "://")
 		if strings.Contains(rest, "://") {
-			match = scheme + "://" + nestedUserinfo.ReplaceAllString(rest, "${1}"+Mask+"@")
+			rest = nestedUserinfo.ReplaceAllString(rest, "${1}"+Mask+"@")
+			match = scheme + "://" + r.maskNestedQueries(rest)
 		}
 		display := Mask
 		if u, err := url.Parse(match); err == nil {

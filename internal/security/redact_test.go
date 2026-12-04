@@ -175,6 +175,8 @@ func TestURLStringInError(t *testing.T) {
 		{"nested URL in quoted path", `Get "https://first.test/redirect/'https://alice:secret@second.test/": EOF`, `Get "https://first.test/redirect/'https://[REDACTED]@second.test/": EOF`},
 		{"credentials in both quoted URLs", `Get "https://outer:password@first.test/redirect/'https://alice:secret@second.test/?token=t": EOF`, `Get "https://[REDACTED]@first.test/redirect/'https://[REDACTED]@second.test/?token=[REDACTED]": EOF`},
 		{"malformed nested userinfo", `Get "https://first.test/redirect/'ftp://alice:pass'%zz@second.test/": EOF`, `Get "https://first.test/redirect/'ftp://[REDACTED]@second.test/": EOF`},
+		{"nested query with malformed userinfo", `Get "https://first.test/?next='https://alice:pass%zz@second.test/?token=private123": EOF`, `Get "https://first.test/?next=%27https%3A%2F%2F%5BREDACTED%5D%40second.test%2F%3Ftoken%3D%5BREDACTED%5D": EOF`},
+		{"nested query in fragment", `Get "https://first.test/#https://second.test/?page=1&%41PI_Key=private": EOF`, `Get "https://first.test/#https://second.test/?page=1&%41PI_Key=[REDACTED]": EOF`},
 		{"multiple URLs and literals", `s3cr3t-canary: <ftp://u:p@h/a> 'https://h/b?code=abc'`, `[REDACTED]: <ftp://[REDACTED]@h/a> 'https://h/b?code=[REDACTED]'`},
 		{"apostrophe in password", `Get "https://u:pass'word@h/?token=t": EOF`, `Get "https://[REDACTED]@h/?token=[REDACTED]": EOF`},
 		{"apostrophe in username with single-quoted URL", `Get 'https://o'brien:p@h/a': EOF`, `Get 'https://[REDACTED]@h/a': EOF`},
