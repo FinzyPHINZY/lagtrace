@@ -104,6 +104,18 @@ func TestRedactURLMasksDecodedSecrets(t *testing.T) {
 	}
 }
 
+func TestRedactURLPreservesEscapedPathSegments(t *testing.T) {
+	r := NewRedactor(nil, []string{"team secret", "client secret"})
+	u, err := url.Parse("https://h/a%2Fb/team%20secret/c%2fd/client%20secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "https://h/a%2Fb/[REDACTED]/c%2fd/[REDACTED]"
+	if got := r.URL(u); got != want {
+		t.Errorf("URL() = %q, want %q", got, want)
+	}
+}
+
 func TestRedactHeader(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -165,6 +177,7 @@ func TestURLStringInError(t *testing.T) {
 		{"apostrophe in username with single-quoted URL", `Get 'https://o'brien:p@h/a': EOF`, `Get 'https://[REDACTED]@h/a': EOF`},
 		{"apostrophe in userinfo with empty host", `Get "https://o'brien@": EOF`, `Get "https://[REDACTED]@": EOF`},
 		{"single-quoted public URL", `Get 'https://h/a': EOF`, `Get 'https://h/a': EOF`},
+		{"invalid userinfo escape after closing quote", `Get 'https://h'%zz@example.org`, `Get 'https://h'%zz@example.org`},
 		{"apostrophe after URL", `Get 'https://h' from user@example.org`, `Get 'https://h' from user@example.org`},
 		{"invalid URL with credentials", `Get "https://u:p@h/%zz": EOF`, `Get "[REDACTED]": EOF`},
 	}
@@ -186,11 +199,12 @@ func FuzzRedactURL(f *testing.F) {
 		"//user:password@h/",
 		"https://user:@h/",
 		"https://h/path?q=1",
+		"https://h/a%2Fb/team%20secret",
 		"://",
 	} {
 		f.Add(seed)
 	}
-	r := NewRedactor(nil, nil)
+	r := NewRedactor(nil, []string{"team secret"})
 	f.Fuzz(func(t *testing.T, input string) {
 		u, err := url.Parse(input)
 		if err != nil {

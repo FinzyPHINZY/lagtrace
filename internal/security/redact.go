@@ -15,7 +15,10 @@ const Mask = "[REDACTED]"
 const defaultQueryParams = "token access_token refresh_token id_token key apikey api_key secret client_secret password passwd pwd sig signature auth authorization session sessionid jwt code"
 
 // Match apostrophes only within a userinfo prefix ending at an @.
-const apostropheUserinfo = `[a-zA-Z0-9._~!$&()*+,;=:%@-]*'[a-zA-Z0-9._~!$&'()*+,;=:%@-]*@`
+const (
+	userinfoChar       = `(?:[a-zA-Z0-9._~!$&()*+,;=:@-]|%[0-9a-fA-F]{2})`
+	apostropheUserinfo = userinfoChar + `*'(?:` + userinfoChar + `|')*@`
+)
 
 var (
 	urlPattern  = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://(?:` + apostropheUserinfo + `[^\s"'<>]*|[^\s"'<>]+)`)
@@ -24,8 +27,9 @@ var (
 
 // Redactor masks common credential fields and caller-supplied secrets.
 type Redactor struct {
-	queryParams map[string]struct{}
-	secrets     *strings.Replacer
+	queryParams  map[string]struct{}
+	secretValues []string
+	secrets      *strings.Replacer
 }
 
 func NewRedactor(extraParams []string, secretValues []string) *Redactor {
@@ -37,17 +41,20 @@ func NewRedactor(extraParams []string, secretValues []string) *Redactor {
 		params[strings.ToLower(name)] = struct{}{}
 	}
 
-	values := slices.Clone(secretValues)
-	// Prefer longer secrets when one literal is a prefix of another.
-	slices.SortFunc(values, func(a, b string) int { return len(b) - len(a) })
-	var replacements []string
-	for _, value := range values {
+	var values []string
+	for _, value := range secretValues {
 		if utf8.RuneCountInString(value) >= 4 {
-			replacements = append(replacements, value, Mask)
+			values = append(values, value)
 		}
 	}
+	// Prefer longer secrets when one literal is a prefix of another.
+	slices.SortFunc(values, func(a, b string) int { return len(b) - len(a) })
+	replacements := make([]string, 0, 2*len(values))
+	for _, value := range values {
+		replacements = append(replacements, value, Mask)
+	}
 
-	return &Redactor{queryParams: params, secrets: strings.NewReplacer(replacements...)}
+	return &Redactor{queryParams: params, secretValues: values, secrets: strings.NewReplacer(replacements...)}
 }
 
 // URL returns a redacted display form without changing u.
@@ -59,8 +66,8 @@ func (r *Redactor) URL(u *url.URL) string {
 	redacted := *u
 	redacted.Host = r.Text(u.Host)
 	if path := r.Text(u.Path); path != u.Path {
-		redacted.Path, redacted.RawPath = path, ""
-		redacted.RawPath = strings.ReplaceAll(redacted.EscapedPath(), encodedMask, Mask)
+		redacted.Path = path
+		redacted.RawPath = r.maskEscapedPath(u.Path, u.EscapedPath())
 	}
 	if fragment := r.Text(u.Fragment); fragment != u.Fragment {
 		redacted.Fragment, redacted.RawFragment = fragment, ""
@@ -94,6 +101,39 @@ func (r *Redactor) URL(u *url.URL) string {
 		return r.Text(display)
 	}
 	return r.Text(redacted.String())
+}
+
+// maskEscapedPath keeps the original spelling of bytes outside secret spans.
+func (r *Redactor) maskEscapedPath(path, escaped string) string {
+	var out strings.Builder
+	for len(path) > 0 {
+		width := 1
+		var secret string
+		for _, value := range r.secretValues {
+			if strings.HasPrefix(path, value) {
+				secret = value
+				width = len(value)
+				break
+			}
+		}
+
+		// Each decoded byte came from either one raw byte or a percent escape.
+		encodedWidth := 0
+		for range width {
+			if escaped[encodedWidth] == '%' {
+				encodedWidth += 3
+			} else {
+				encodedWidth++
+			}
+		}
+		if secret != "" {
+			out.WriteString(Mask)
+		} else {
+			out.WriteString(escaped[:encodedWidth])
+		}
+		path, escaped = path[width:], escaped[encodedWidth:]
+	}
+	return out.String()
 }
 
 func (r *Redactor) escapeQueryComponent(value string) string {
