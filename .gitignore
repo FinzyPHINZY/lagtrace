@@ -1,0 +1,4 @@
+/dist
+/lagtrace
+*.test
+coverage.out
