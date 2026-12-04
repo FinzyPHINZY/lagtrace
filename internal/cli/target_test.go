@@ -58,3 +58,23 @@ func TestParseTarget(t *testing.T) {
 		})
 	}
 }
+
+func TestParseTargetAmbiguousHintUsesValidatedAuthority(t *testing.T) {
+	const generic = "ambiguous target: add a scheme, e.g. https://example.com:8443"
+	tests := []struct{ name, raw, want string }{
+		{"hostname and port", "api.example.com:8443", "ambiguous target: add a scheme, e.g. https://api.example.com:8443"},
+		{"IPv6 address and port", "[::1]:8443", "ambiguous target: add a scheme, e.g. https://[::1]:8443"},
+		{"possible credentials", "user:canary", generic},
+		{"raw controls", "api.example.com\x1b[31m:8443", generic},
+		{"invalid hostname", "-example.com:8443", generic},
+		{"invalid port", "api.example.com:65536", generic},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, err := ParseTarget(tt.raw)
+			if err == nil || err.Error() != tt.want {
+				t.Errorf("ParseTarget() error = %q, want %q", err, tt.want)
+			}
+		})
+	}
+}
