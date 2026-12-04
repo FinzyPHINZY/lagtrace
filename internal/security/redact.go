@@ -16,12 +16,16 @@ const defaultQueryParams = "token access_token refresh_token id_token key apikey
 
 // Match apostrophes only within a userinfo prefix ending at an @.
 const (
+	urlScheme          = `[a-zA-Z][a-zA-Z0-9+.-]*://`
 	userinfoChar       = `(?:[a-zA-Z0-9._~!$&()*+,;=:@-]|%[0-9a-fA-F]{2})`
 	apostropheUserinfo = userinfoChar + `*'(?:` + userinfoChar + `|')*@`
 )
 
 var (
-	urlPattern  = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://(?:` + apostropheUserinfo + `[^\s"'<>]*|[^\s"'<>]+)`)
+	// A matching pair of double quotes bounds URLs with apostrophes,
+	// including malformed userinfo that cannot be recognized on its own.
+	urlPattern = regexp.MustCompile(`"` + urlScheme + `[^\s"<>]*'[^\s"<>]*"|` +
+		urlScheme + `(?:` + apostropheUserinfo + `[^\s"'<>]*|[^\s"'<>]+)`)
 	encodedMask = url.QueryEscape(Mask)
 )
 
@@ -148,11 +152,16 @@ func (r *Redactor) escapeQueryComponent(value string) string {
 // URLString redacts URLs and literal secrets embedded in diagnostic text.
 func (r *Redactor) URLString(s string) string {
 	s = urlPattern.ReplaceAllStringFunc(s, func(match string) string {
-		u, err := url.Parse(match)
-		if err != nil {
-			return Mask
+		quote := ""
+		if match[0] == '"' {
+			quote = `"`
+			match = match[1 : len(match)-1]
 		}
-		return r.URL(u)
+		display := Mask
+		if u, err := url.Parse(match); err == nil {
+			display = r.URL(u)
+		}
+		return quote + display + quote
 	})
 	return r.Text(s)
 }

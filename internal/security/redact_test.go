@@ -179,6 +179,7 @@ func TestURLStringInError(t *testing.T) {
 		{"single-quoted public URL", `Get 'https://h/a': EOF`, `Get 'https://h/a': EOF`},
 		{"invalid userinfo escape after closing quote", `Get 'https://h'%zz@example.org`, `Get 'https://h'%zz@example.org`},
 		{"apostrophe after URL", `Get 'https://h' from user@example.org`, `Get 'https://h' from user@example.org`},
+		{"invalid escape in double-quoted apostrophe credentials", `Get "https://u:443'secret%zz@h/": EOF`, `Get "[REDACTED]": EOF`},
 		{"invalid URL with credentials", `Get "https://u:p@h/%zz": EOF`, `Get "[REDACTED]": EOF`},
 	}
 	r := NewRedactor(nil, []string{"s3cr3t-canary"})
