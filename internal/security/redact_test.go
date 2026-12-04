@@ -58,6 +58,52 @@ func TestRedactURL(t *testing.T) {
 	}
 }
 
+func TestRedactURLMasksDecodedSecrets(t *testing.T) {
+	r := NewRedactor(nil, []string{"café + tea", "café.example"})
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{
+			name:  "query value",
+			input: "https://h/?note=pre-caf%C3%A9+%2B+tea-post",
+			want:  "https://h/?note=pre-[REDACTED]-post",
+		},
+		{
+			name:  "query key",
+			input: "https://h/?caf%C3%A9%20%2B%20tea=1",
+			want:  "https://h/?[REDACTED]=1",
+		},
+		{
+			name:  "path and fragment",
+			input: "https://h/pre-caf%C3%A9%20+%20tea-post#caf%C3%A9%20+%20tea",
+			want:  "https://h/pre-[REDACTED]-post#[REDACTED]",
+		},
+		{
+			name:  "host",
+			input: "https://caf%C3%A9.example/",
+			want:  "https://[REDACTED]/",
+		},
+		{
+			name:  "opaque",
+			input: "urn:caf%C3%A9%20+%20tea",
+			want:  "urn:[REDACTED]",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u, err := url.Parse(tt.input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := r.URL(u); got != tt.want {
+				t.Errorf("URL() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestRedactHeader(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -115,6 +161,11 @@ func TestURLStringInError(t *testing.T) {
 	}{
 		{"quoted URL", `Get "https://a:b@h/?token=t": EOF`, `Get "https://[REDACTED]@h/?token=[REDACTED]": EOF`},
 		{"multiple URLs and literals", `s3cr3t-canary: <ftp://u:p@h/a> 'https://h/b?code=abc'`, `[REDACTED]: <ftp://[REDACTED]@h/a> 'https://h/b?code=[REDACTED]'`},
+		{"apostrophe in password", `Get "https://u:pass'word@h/?token=t": EOF`, `Get "https://[REDACTED]@h/?token=[REDACTED]": EOF`},
+		{"apostrophe in username with single-quoted URL", `Get 'https://o'brien:p@h/a': EOF`, `Get 'https://[REDACTED]@h/a': EOF`},
+		{"apostrophe in userinfo with empty host", `Get "https://o'brien@": EOF`, `Get "https://[REDACTED]@": EOF`},
+		{"single-quoted public URL", `Get 'https://h/a': EOF`, `Get 'https://h/a': EOF`},
+		{"apostrophe after URL", `Get 'https://h' from user@example.org`, `Get 'https://h' from user@example.org`},
 		{"invalid URL with credentials", `Get "https://u:p@h/%zz": EOF`, `Get "[REDACTED]": EOF`},
 	}
 	r := NewRedactor(nil, []string{"s3cr3t-canary"})

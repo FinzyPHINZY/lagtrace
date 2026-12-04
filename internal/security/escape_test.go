@@ -3,7 +3,13 @@ package security
 import (
 	"testing"
 	"unicode/utf8"
+
+	"go.uber.org/goleak"
 )
+
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}
 
 func TestEscapeTerminal(t *testing.T) {
 	tests := []struct {

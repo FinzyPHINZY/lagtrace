@@ -14,7 +14,13 @@ const Mask = "[REDACTED]"
 
 const defaultQueryParams = "token access_token refresh_token id_token key apikey api_key secret client_secret password passwd pwd sig signature auth authorization session sessionid jwt code"
 
-var urlPattern = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>]+`)
+// Match apostrophes only within a userinfo prefix ending at an @.
+const apostropheUserinfo = `[a-zA-Z0-9._~!$&()*+,;=:%@-]*'[a-zA-Z0-9._~!$&'()*+,;=:%@-]*@`
+
+var (
+	urlPattern  = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://(?:` + apostropheUserinfo + `[^\s"'<>]*|[^\s"'<>]+)`)
+	encodedMask = url.QueryEscape(Mask)
+)
 
 // Redactor masks common credential fields and caller-supplied secrets.
 type Redactor struct {
@@ -51,16 +57,32 @@ func (r *Redactor) URL(u *url.URL) string {
 	}
 
 	redacted := *u
+	redacted.Host = r.Text(u.Host)
+	if path := r.Text(u.Path); path != u.Path {
+		redacted.Path, redacted.RawPath = path, ""
+		redacted.RawPath = strings.ReplaceAll(redacted.EscapedPath(), encodedMask, Mask)
+	}
+	if fragment := r.Text(u.Fragment); fragment != u.Fragment {
+		redacted.Fragment, redacted.RawFragment = fragment, ""
+		redacted.RawFragment = strings.ReplaceAll(redacted.EscapedFragment(), encodedMask, Mask)
+	}
+	if u.Opaque != "" {
+		decoded, err := url.PathUnescape(u.Opaque)
+		if err != nil || r.Text(decoded) != decoded {
+			redacted.Opaque = Mask
+		}
+	}
+
 	query := u.Query()
 	var pairs []string
 	for _, name := range slices.Sorted(maps.Keys(query)) {
-		key := url.QueryEscape(name)
+		key := r.escapeQueryComponent(name)
 		_, sensitive := r.queryParams[strings.ToLower(name)]
 		for _, value := range query[name] {
 			if sensitive {
 				pairs = append(pairs, key+"="+Mask)
 			} else {
-				pairs = append(pairs, key+"="+url.QueryEscape(value))
+				pairs = append(pairs, key+"="+r.escapeQueryComponent(value))
 			}
 		}
 	}
@@ -72,6 +94,15 @@ func (r *Redactor) URL(u *url.URL) string {
 		return r.Text(display)
 	}
 	return r.Text(redacted.String())
+}
+
+func (r *Redactor) escapeQueryComponent(value string) string {
+	masked := r.Text(value)
+	escaped := url.QueryEscape(masked)
+	if masked != value {
+		return strings.ReplaceAll(escaped, encodedMask, Mask)
+	}
+	return escaped
 }
 
 // URLString redacts URLs and literal secrets embedded in diagnostic text.
