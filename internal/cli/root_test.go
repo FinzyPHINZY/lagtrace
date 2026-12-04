@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"io"
 	"regexp"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestVersionCommand(t *testing.T) {
+	setDefaultFlagEnv(t)
 	var out, errOut bytes.Buffer
 	cmd := NewRootCmd("1.2.3", &out, &errOut)
 	cmd.SetArgs([]string{"version"})
@@ -29,6 +31,54 @@ func TestVersionCommand(t *testing.T) {
 	if errOut.Len() != 0 {
 		t.Errorf("version stderr = %q, want empty", errOut.String())
 	}
+}
+
+func TestUnknownCompletionCommandExit2(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cmd := NewRootCmd("1.2.3", &out, &errOut)
+	cmd.SetArgs([]string{"completion", "bogus"})
+
+	if code := execute(cmd); code != 2 {
+		t.Fatalf("unknown completion exit code = %d, want 2; stdout = %q", code, out.String())
+	}
+	if !strings.HasPrefix(errOut.String(), "error: ") || !strings.Contains(errOut.String(), "unknown command") || out.Len() != 0 {
+		t.Errorf("unknown completion stdout = %q, stderr = %q, want an unknown command error on stderr", out.String(), errOut.String())
+	}
+}
+
+func TestStdoutWriteErrorExit3(t *testing.T) {
+	setDefaultFlagEnv(t)
+	for _, args := range [][]string{{"version"}, {"completion", "bash"}, {"--help"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			var errOut bytes.Buffer
+			cmd := NewRootCmd("1.2.3", io.Discard, &errOut)
+			cmd.SetOut(closedWriter{})
+			cmd.SetArgs(args)
+
+			if code := execute(cmd); code != 3 {
+				t.Fatalf("exit code = %d, want 3; stderr = %q", code, errOut.String())
+			}
+			if !strings.HasPrefix(errOut.String(), "error: ") || !strings.Contains(errOut.String(), io.ErrClosedPipe.Error()) {
+				t.Errorf("stderr = %q, want an output error", errOut.String())
+			}
+		})
+	}
+}
+
+type closedWriter struct{}
+
+func (closedWriter) Write([]byte) (int, error) {
+	return 0, io.ErrClosedPipe
+}
+
+func setDefaultFlagEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("LAGTRACE_FORMAT", "human")
+	t.Setenv("LAGTRACE_OUTPUT", "")
+	t.Setenv("LAGTRACE_VERBOSE", "false")
+	t.Setenv("LAGTRACE_QUIET", "false")
+	t.Setenv("LAGTRACE_NO_COLOR", "false")
+	t.Setenv("NO_COLOR", "")
 }
 
 func TestUnknownCommandExit2(t *testing.T) {

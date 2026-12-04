@@ -17,22 +17,46 @@ var (
 	Commit  = "unknown"
 )
 
-var errWriteVersion = errors.New("write version")
-
 // Execute runs lagtrace with the process arguments and returns its exit code.
 func Execute() int {
 	return execute(NewRootCmd(Version, os.Stdout, os.Stderr))
 }
 
 func execute(cmd *cobra.Command) int {
-	if err := cmd.Execute(); err != nil {
+	out := cmd.OutOrStdout()
+	stdout := &outputWriter{Writer: out}
+	cmd.SetOut(stdout)
+	defer cmd.SetOut(out)
+
+	err := cmd.Execute()
+	if stdout.err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "error: write stdout: %v\n", stdout.err)
+		return 3
+	}
+	if err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "error: %v\n", err)
-		if errors.Is(err, errWriteVersion) {
-			return 3
-		}
 		return 2
 	}
 	return 0
+}
+
+type outputWriter struct {
+	io.Writer
+	err error
+}
+
+func (w *outputWriter) Write(p []byte) (int, error) {
+	n, err := w.Writer.Write(p)
+	if w.err == nil && err != nil {
+		w.err = err
+	}
+	return n, err
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) {
+	return f(p)
 }
 
 // NewRootCmd constructs the lagtrace command tree.
@@ -43,11 +67,8 @@ func NewRootCmd(version string, out, errOut io.Writer) *cobra.Command {
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return cmd.Help()
-		},
+		RunE:          showHelp,
 	}
-	root.SetOut(out)
 	root.SetErr(errOut)
 
 	flags := root.PersistentFlags()
@@ -88,12 +109,28 @@ func NewRootCmd(version string, out, errOut io.Writer) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			_, err := fmt.Fprintf(cmd.OutOrStdout(), "lagtrace %s (commit %s, %s, %s/%s)\n",
 				version, Commit, runtime.Version(), runtime.GOOS, runtime.GOARCH)
-			if err != nil {
-				return fmt.Errorf("%w: %w", errWriteVersion, err)
-			}
-			return nil
+			return err
 		},
 	})
 
+	// Cobra captures its completion writer during initialization. Resolve the
+	// active writer when a completion script is generated.
+	root.SetOut(writerFunc(func(p []byte) (int, error) {
+		return root.OutOrStdout().Write(p)
+	}))
+	root.InitDefaultCompletionCmd()
+	root.SetOut(out)
+	for _, command := range root.Commands() {
+		if command.Name() == "completion" {
+			// Cobra only validates positional arguments for runnable commands.
+			command.RunE = showHelp
+			break
+		}
+	}
+
 	return root
+}
+
+func showHelp(cmd *cobra.Command, _ []string) error {
+	return cmd.Help()
 }
