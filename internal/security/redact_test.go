@@ -172,6 +172,9 @@ func TestURLStringInError(t *testing.T) {
 		want  string
 	}{
 		{"quoted URL", `Get "https://a:b@h/?token=t": EOF`, `Get "https://[REDACTED]@h/?token=[REDACTED]": EOF`},
+		{"nested URL in quoted path", `Get "https://first.test/redirect/'https://alice:secret@second.test/": EOF`, `Get "https://first.test/redirect/'https://[REDACTED]@second.test/": EOF`},
+		{"credentials in both quoted URLs", `Get "https://outer:password@first.test/redirect/'https://alice:secret@second.test/?token=t": EOF`, `Get "https://[REDACTED]@first.test/redirect/'https://[REDACTED]@second.test/?token=[REDACTED]": EOF`},
+		{"malformed nested userinfo", `Get "https://first.test/redirect/'ftp://alice:pass'%zz@second.test/": EOF`, `Get "https://first.test/redirect/'ftp://[REDACTED]@second.test/": EOF`},
 		{"multiple URLs and literals", `s3cr3t-canary: <ftp://u:p@h/a> 'https://h/b?code=abc'`, `[REDACTED]: <ftp://[REDACTED]@h/a> 'https://h/b?code=[REDACTED]'`},
 		{"apostrophe in password", `Get "https://u:pass'word@h/?token=t": EOF`, `Get "https://[REDACTED]@h/?token=[REDACTED]": EOF`},
 		{"apostrophe in username with single-quoted URL", `Get 'https://o'brien:p@h/a': EOF`, `Get 'https://[REDACTED]@h/a': EOF`},

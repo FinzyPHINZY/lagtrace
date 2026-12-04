@@ -26,7 +26,8 @@ var (
 	// including malformed userinfo that cannot be recognized on its own.
 	urlPattern = regexp.MustCompile(`"` + urlScheme + `[^\s"<>]*'[^\s"<>]*"|` +
 		urlScheme + `(?:` + apostropheUserinfo + `[^\s"'<>]*|[^\s"'<>]+)`)
-	encodedMask = url.QueryEscape(Mask)
+	nestedUserinfo = regexp.MustCompile(`(` + urlScheme + `)[^/?#]*@`)
+	encodedMask    = url.QueryEscape(Mask)
 )
 
 // Redactor masks common credential fields and caller-supplied secrets.
@@ -156,6 +157,12 @@ func (r *Redactor) URLString(s string) string {
 		if match[0] == '"' {
 			quote = `"`
 			match = match[1 : len(match)-1]
+		}
+		// A nested authority looks like path or query data to url.Parse.
+		// Mask it first, including userinfo with malformed percent escapes.
+		scheme, rest, _ := strings.Cut(match, "://")
+		if strings.Contains(rest, "://") {
+			match = scheme + "://" + nestedUserinfo.ReplaceAllString(rest, "${1}"+Mask+"@")
 		}
 		display := Mask
 		if u, err := url.Parse(match); err == nil {
