@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -75,7 +77,13 @@ func TestInjectedDNSAccuracy(t *testing.T) {
 }
 
 func TestInjectedTLSAccuracy(t *testing.T) {
-	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{TLSHandshakeDelay: 150 * time.Millisecond, BodyBytes: 1}, testfix.TLSH1)
-	doc := readReport(t, "--insecure", server.URL())
+	ca := testfix.NewCA(t)
+	cert := ca.Issue(testfix.CertValid)
+	path := filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(path, ca.PEM(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{TLSHandshakeDelay: 150 * time.Millisecond, BodyBytes: 1, Cert: &cert}, testfix.TLSH1)
+	doc := readReport(t, "--cacert", path, server.URL())
 	assertPhaseRange(t, doc, "tls", 150*time.Millisecond, 180*time.Millisecond)
 }
