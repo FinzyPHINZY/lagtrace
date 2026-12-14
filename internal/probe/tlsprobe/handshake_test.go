@@ -107,13 +107,14 @@ func TestMTLS(t *testing.T) {
 	serverCert := ca.Issue(testfix.CertValid, "localhost")
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{Cert: &serverCert, ClientCAs: ca.Pool()}, testfix.TLSH1)
 	conn := dialFixture(t, server.Addr().String())
-	_, _, _, _, errInfo := Handshake(context.Background(), observe.NewClock(), conn, Options{ServerName: "localhost", RootCAs: ca.Pool(), Timeout: time.Second})
-	if errInfo == nil || errInfo.Category != observe.ErrorTLSHandshake {
-		t.Fatalf("without client certificate, error = %#v", errInfo)
+	tlsConn, info, _, _, errInfo := Handshake(context.Background(), observe.NewClock(), conn, Options{ServerName: "localhost", RootCAs: ca.Pool(), Timeout: time.Second})
+	if errInfo != nil || info == nil || !info.Verified {
+		t.Fatalf("server certificate should verify before the server's client-certificate alert: info=%#v error=%#v", info, errInfo)
 	}
+	_ = tlsConn.Close()
 	conn = dialFixture(t, server.Addr().String())
 	clientCert := ca.ClientCert()
-	tlsConn, info, _, _, errInfo := Handshake(context.Background(), observe.NewClock(), conn, Options{ServerName: "localhost", RootCAs: ca.Pool(), ClientCert: &clientCert, Timeout: time.Second})
+	tlsConn, info, _, _, errInfo = Handshake(context.Background(), observe.NewClock(), conn, Options{ServerName: "localhost", RootCAs: ca.Pool(), ClientCert: &clientCert, Timeout: time.Second})
 	if errInfo != nil {
 		t.Fatalf("with client certificate, error = %#v", errInfo)
 	}

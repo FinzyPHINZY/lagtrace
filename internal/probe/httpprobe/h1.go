@@ -2,6 +2,7 @@ package httpprobe
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net"
 	"net/http"
@@ -127,6 +128,11 @@ func connectionGoneError() *observe.ErrorInfo {
 func exchangeError(err error, ttfbExpired bool, ctx context.Context, phase observe.Phase) *observe.ErrorInfo {
 	category := observe.ErrorHTTPProtocol
 	message := err.Error()
+	var alert tls.AlertError
+	if errors.As(err, &alert) || strings.Contains(message, "remote error: tls:") {
+		category = observe.ErrorTLSHandshake
+		phase = observe.PhaseTLS
+	}
 	if errors.Is(err, ErrConnectionGone) {
 		message = ErrConnectionGone.Error()
 	}

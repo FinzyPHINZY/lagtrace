@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/FinzyPHINZY/lagtrace/internal/observe"
+	"github.com/FinzyPHINZY/lagtrace/internal/probe/tlsprobe"
 	"github.com/FinzyPHINZY/lagtrace/internal/testfix"
 	"go.uber.org/goleak"
 )
@@ -149,6 +150,34 @@ func TestHeaderAllowlist(t *testing.T) {
 	}
 	if _, ok := e.Info.Headers["Set-Cookie"]; ok {
 		t.Errorf("Set-Cookie leaked into report headers: %#v", e.Info.Headers)
+	}
+}
+
+func TestMTLSFailureSurfacesAtHTTPExchange(t *testing.T) {
+	ca := testfix.NewCA(t)
+	serverCert := ca.Issue(testfix.CertValid, "localhost")
+	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{Cert: &serverCert, ClientCAs: ca.Pool()}, testfix.TLSH1)
+	conn, err := net.Dial("tcp", server.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	clk := observe.NewClock()
+	tlsConn, info, _, _, errInfo := tlsprobe.Handshake(context.Background(), clk, conn, tlsprobe.Options{ServerName: "localhost", RootCAs: ca.Pool()})
+	if errInfo != nil || info == nil || !info.Verified {
+		t.Fatalf("server certificate should verify before client-certificate rejection: info=%#v error=%#v", info, errInfo)
+	}
+	session, err := NewSession(clk, tlsConn, "http/1.1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	request, err := http.NewRequest(http.MethodGet, "https://localhost:"+strconv.Itoa(int(server.Addr().Port()))+"/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exchange := session.RoundTrip(context.Background(), request, 1024, 0)
+	if exchange.Err == nil || exchange.Err.Category != observe.ErrorTLSHandshake || exchange.Err.Phase != observe.PhaseTLS {
+		t.Fatalf("mTLS server rejection error = %#v", exchange.Err)
 	}
 }
 
