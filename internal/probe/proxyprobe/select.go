@@ -19,6 +19,20 @@ func Select(cfg Config, target *url.URL) (*url.URL, error) {
 	if target == nil {
 		return nil, fmt.Errorf("target URL is nil")
 	}
+	// An explicit proxy flag takes precedence over environment and NO_PROXY.
+	if cfg.Proxy != "" {
+		proxy, err := url.Parse(cfg.Proxy)
+		if err != nil || proxy.Host == "" {
+			return nil, fmt.Errorf("invalid proxy configuration")
+		}
+		if strings.EqualFold(proxy.Scheme, "socks5") || strings.EqualFold(proxy.Scheme, "socks5h") {
+			return nil, fmt.Errorf("SOCKS proxies are not supported in this release")
+		}
+		if !strings.EqualFold(proxy.Scheme, "http") {
+			return nil, fmt.Errorf("only http:// proxy URLs are supported in this release")
+		}
+		return proxy, nil
+	}
 	env := cfg.Env
 	if env == nil {
 		env = os.Getenv
@@ -31,9 +45,6 @@ func Select(cfg Config, target *url.URL) (*url.URL, error) {
 	}
 	httpProxy, httpsProxy := get("HTTP_PROXY"), get("HTTPS_PROXY")
 	noProxy := get("NO_PROXY")
-	if cfg.Proxy != "" {
-		httpProxy, httpsProxy = cfg.Proxy, cfg.Proxy
-	}
 	if cfg.NoProxy != "" {
 		noProxy = cfg.NoProxy
 	}
