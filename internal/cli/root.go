@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -68,6 +69,7 @@ func (f writerFunc) Write(p []byte) (int, error) {
 
 // NewRootCmd constructs the lagtrace command tree.
 func NewRootCmd(version string, out, errOut io.Writer) *cobra.Command {
+	version = displayVersion(version, buildModuleVersion())
 	root := &cobra.Command{
 		Use:           "lagtrace",
 		Short:         "Find out where the time goes when an API is slow.",
@@ -137,6 +139,21 @@ func NewRootCmd(version string, out, errOut io.Writer) *cobra.Command {
 	}
 
 	return root
+}
+
+func buildModuleVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	return info.Main.Version
+}
+
+func displayVersion(linked, module string) string {
+	if linked != "dev" || module == "" || module == "(devel)" {
+		return linked
+	}
+	return strings.TrimPrefix(module, "v")
 }
 
 func showHelp(cmd *cobra.Command, _ []string) error {
