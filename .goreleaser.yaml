@@ -81,7 +81,7 @@ nfpms:
     maintainer: FinzyPHINZY
     homepage: https://github.com/FinzyPHINZY/lagtrace
     description: Find out where the time goes when an API is slow
-    license: TO_BE_CONFIRMED
+    license: Apache-2.0
     contents:
       - src: packaging/completions/lagtrace.bash
         dst: /usr/share/bash-completion/completions/lagtrace
