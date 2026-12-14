@@ -1,5 +1,7 @@
 /dist
 /examples/lab/bin/
+/prebuilt/
+/packaging/completions/
 /lagtrace
 *.test
 coverage.out

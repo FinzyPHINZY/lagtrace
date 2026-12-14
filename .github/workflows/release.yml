@@ -1,0 +1,88 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  darwin:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: amd64
+          - runner: macos-15
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Build with the macOS system resolver
+        shell: bash
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p prebuilt
+          version="${GITHUB_REF_NAME#v}"
+          CGO_ENABLED=1 GOOS=darwin GOARCH="$TARGET_ARCH" go build \
+            -ldflags "-s -w -X github.com/FinzyPHINZY/lagtrace/internal/cli.Version=$version -X github.com/FinzyPHINZY/lagtrace/internal/cli.Commit=$GITHUB_SHA" \
+            -o "prebuilt/lagtrace_darwin_$TARGET_ARCH" ./cmd/lagtrace
+          go version -m "prebuilt/lagtrace_darwin_$TARGET_ARCH" | grep -F 'CGO_ENABLED=1'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: darwin-${{ matrix.arch }}
+          path: prebuilt/lagtrace_darwin_${{ matrix.arch }}
+
+  publish:
+    needs: darwin
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: darwin-*
+          path: prebuilt
+          merge-multiple: true
+      - name: Require confirmed release metadata
+        shell: bash
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+        run: |
+          test -n "$TAP_TOKEN"
+          test -f LICENSE
+          ! grep -q TODO LICENSE
+          ! grep -q TO_BE_CONFIRMED .goreleaser.yaml
+      - name: Generate package completions
+        shell: bash
+        run: |
+          mkdir -p packaging/completions
+          go run ./cmd/lagtrace completion bash > packaging/completions/lagtrace.bash
+          go run ./cmd/lagtrace completion zsh > packaging/completions/lagtrace.zsh
+          go run ./cmd/lagtrace completion fish > packaging/completions/lagtrace.fish
+      - uses: sigstore/cosign-installer@v4.1.0
+      - uses: anchore/sbom-action/download-syft@v0
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: '~> v2'
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+      - name: Verify published install channels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run install-check.yml --ref "$GITHUB_REF_NAME" -f version="$GITHUB_REF_NAME"

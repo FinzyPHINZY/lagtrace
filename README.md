@@ -14,7 +14,7 @@ Install channels below become available after the first tagged release. Until th
 brew install FinzyPHINZY/tap/lagtrace
 curl -fsSL https://raw.githubusercontent.com/FinzyPHINZY/lagtrace/main/install.sh | sh
 sudo apt install ./lagtrace_*.deb       # downloaded .deb
-sudo dnf install ./lagtrace-*.rpm       # downloaded .rpm
+sudo dnf install ./lagtrace_*.rpm       # downloaded .rpm
 ```
 
 ### macOS

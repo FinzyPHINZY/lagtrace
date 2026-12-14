@@ -1,0 +1,176 @@
+name: Install channels
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag to verify
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Start local smoke target
+        shell: bash
+        run: |
+          python3 -m http.server 18765 --bind 127.0.0.1 > /tmp/lagtrace-http.log 2>&1 &
+          for attempt in {1..20}; do curl -fsS http://127.0.0.1:18765/ >/dev/null && exit 0; sleep 0.2; done
+          cat /tmp/lagtrace-http.log
+          exit 1
+      - name: Homebrew formula
+        shell: bash
+        run: |
+          NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install FinzyPHINZY/tap/lagtrace
+          test "$(lagtrace version | awk '{print $2}')" = "${TAG#v}"
+          lagtrace diagnose http://127.0.0.1:18765/
+      - name: POSIX install script
+        shell: bash
+        run: |
+          export LAGTRACE_VERSION="$TAG" LAGTRACE_INSTALL_DIR="$RUNNER_TEMP/lagtrace-bin"
+          sh ./install.sh
+          test "$("$LAGTRACE_INSTALL_DIR/lagtrace" version | awk '{print $2}')" = "${TAG#v}"
+          "$LAGTRACE_INSTALL_DIR/lagtrace" diagnose http://127.0.0.1:18765/
+      - name: Debian package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*linux_amd64.deb'
+          sudo apt install -y ./lagtrace_*.deb
+          test "$(/usr/bin/lagtrace version | awk '{print $2}')" = "${TAG#v}"
+          /usr/bin/lagtrace diagnose http://127.0.0.1:18765/
+      - name: go install
+        shell: bash
+        run: |
+          go install "github.com/FinzyPHINZY/lagtrace/cmd/lagtrace@$TAG"
+          test "$("$(go env GOPATH)/bin/lagtrace" version | awk '{print $2}')" = "${TAG#v}"
+          "$(go env GOPATH)/bin/lagtrace" diagnose http://127.0.0.1:18765/
+
+  fedora:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.version }}
+    steps:
+      - name: Install test prerequisites
+        run: dnf install -y curl python3
+      - name: RPM package and local smoke
+        shell: bash
+        run: |
+          version="${TAG#v}"
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/lagtrace_${version}_linux_amd64.rpm" -o lagtrace.rpm
+          dnf install -y ./lagtrace.rpm
+          python3 -m http.server 18765 --bind 127.0.0.1 > /tmp/lagtrace-http.log 2>&1 &
+          for attempt in {1..20}; do curl -fsS http://127.0.0.1:18765/ >/dev/null && break; sleep 0.2; done
+          test "$(lagtrace version | awk '{print $2}')" = "$version"
+          lagtrace diagnose http://127.0.0.1:18765/
+
+  macos:
+    runs-on: macos-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Start local smoke target
+        shell: bash
+        run: |
+          python3 -m http.server 18765 --bind 127.0.0.1 > /tmp/lagtrace-http.log 2>&1 &
+          for attempt in {1..20}; do curl -fsS http://127.0.0.1:18765/ >/dev/null && exit 0; sleep 0.2; done
+          cat /tmp/lagtrace-http.log
+          exit 1
+      - name: Homebrew formula
+        shell: bash
+        run: |
+          brew install FinzyPHINZY/tap/lagtrace
+          test "$(lagtrace version | awk '{print $2}')" = "${TAG#v}"
+          lagtrace diagnose http://127.0.0.1:18765/
+      - name: POSIX install script
+        shell: bash
+        run: |
+          export LAGTRACE_VERSION="$TAG" LAGTRACE_INSTALL_DIR="$RUNNER_TEMP/lagtrace-bin"
+          sh ./install.sh
+          test "$("$LAGTRACE_INSTALL_DIR/lagtrace" version | awk '{print $2}')" = "${TAG#v}"
+          "$LAGTRACE_INSTALL_DIR/lagtrace" diagnose http://127.0.0.1:18765/
+      - name: go install
+        shell: bash
+        run: |
+          go install "github.com/FinzyPHINZY/lagtrace/cmd/lagtrace@$TAG"
+          test "$("$(go env GOPATH)/bin/lagtrace" version | awk '{print $2}')" = "${TAG#v}"
+          "$(go env GOPATH)/bin/lagtrace" diagnose http://127.0.0.1:18765/
+
+  windows:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Start local smoke target
+        shell: pwsh
+        run: |
+          Start-Process python -ArgumentList '-m','http.server','18765','--bind','127.0.0.1'
+          for ($attempt = 0; $attempt -lt 20; $attempt++) {
+            try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:18765/ | Out-Null; exit 0 }
+            catch { Start-Sleep -Milliseconds 200 }
+          }
+          throw 'local smoke target did not start'
+      - name: Scoop package
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
+          Invoke-RestMethod https://get.scoop.sh | Invoke-Expression
+          scoop bucket add lagtrace https://github.com/FinzyPHINZY/scoop-bucket
+          scoop install lagtrace
+          if ((lagtrace version) -notmatch ([regex]::Escape($env:TAG.TrimStart('v')))) { throw 'version mismatch' }
+          lagtrace diagnose http://127.0.0.1:18765/
+      - name: PowerShell install script
+        shell: pwsh
+        run: |
+          $env:LAGTRACE_VERSION = $env:TAG
+          $env:LAGTRACE_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'lagtrace-bin'
+          ./install.ps1
+          $binary = Join-Path $env:LAGTRACE_INSTALL_DIR 'lagtrace.exe'
+          if ((& $binary version) -notmatch ([regex]::Escape($env:TAG.TrimStart('v')))) { throw 'version mismatch' }
+          & $binary diagnose http://127.0.0.1:18765/
+      - name: go install
+        shell: pwsh
+        run: |
+          go install "github.com/FinzyPHINZY/lagtrace/cmd/lagtrace@$env:TAG"
+          $binary = Join-Path (go env GOPATH) 'bin/lagtrace.exe'
+          if ((& $binary version) -notmatch ([regex]::Escape($env:TAG.TrimStart('v')))) { throw 'version mismatch' }
+          & $binary diagnose http://127.0.0.1:18765/
+
+  report-failure:
+    needs: [ubuntu, fedora, macos, windows]
+    if: ${{ always() && (needs.ubuntu.result == 'failure' || needs.fedora.result == 'failure' || needs.macos.result == 'failure' || needs.windows.result == 'failure') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.version }}
+    steps:
+      - name: Open install failure issue
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "install-check failed for $TAG" \
+            --body "Install channel verification failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
