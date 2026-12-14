@@ -1,0 +1,5 @@
+GET https://example.test/path → 200 OK · HTTP/2.0 · 192.0.2.10:443 (IPv4)
+
+Findings
+  ● First-byte wait dominates [warning · confidence: high]
+    Next: Try more samples

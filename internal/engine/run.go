@@ -33,6 +33,7 @@ func Run(ctx context.Context, spec RunSpec) *observe.Run {
 	if method == "" {
 		method = http.MethodGet
 	}
+	result.Method = method
 	if !safeMethod(method) && !spec.AllowUnsafe {
 		return failedRun(result, clk, "unsafe method without AllowUnsafe")
 	}
