@@ -34,6 +34,13 @@ func execute(cmd *cobra.Command) int {
 		return 3
 	}
 	if err != nil {
+		var coded exitError
+		if errors.As(err, &coded) {
+			if coded.message != "" {
+				fmt.Fprintf(cmd.ErrOrStderr(), "error: %s\n", coded.message)
+			}
+			return coded.code
+		}
 		fmt.Fprintf(cmd.ErrOrStderr(), "error: %v\n", err)
 		return 2
 	}
@@ -112,6 +119,7 @@ func NewRootCmd(version string, out, errOut io.Writer) *cobra.Command {
 			return err
 		},
 	})
+	root.AddCommand(newDiagnoseCmd(version))
 
 	// Cobra captures its completion writer during initialization. Resolve the
 	// active writer when a completion script is generated.
