@@ -11,11 +11,13 @@ import (
 )
 
 type DNSAnswer struct {
-	A, AAAA  []string
-	CNAME    string
-	Rcode    int
-	Delay    time.Duration
-	Truncate bool
+	A, AAAA   []string
+	CNAME     string
+	Rcode     int
+	Delay     time.Duration
+	DelayA    time.Duration
+	DelayAAAA time.Duration
+	Truncate  bool
 }
 
 type DNSServer struct{ addr string }
@@ -51,7 +53,14 @@ func NewDNSServer(t *testing.T, zone map[string]DNSAnswer) *DNSServer {
 			if !ok {
 				resp.Rcode = dns.RcodeNameError
 			} else {
-				if !wait(ctx, answer.Delay) {
+				delay := answer.Delay
+				if q.Qtype == dns.TypeA && answer.DelayA > 0 {
+					delay = answer.DelayA
+				}
+				if q.Qtype == dns.TypeAAAA && answer.DelayAAAA > 0 {
+					delay = answer.DelayAAAA
+				}
+				if !wait(ctx, delay) {
 					return
 				}
 				resp.Rcode = answer.Rcode
