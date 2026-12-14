@@ -259,9 +259,12 @@ func TestTLSRules(t *testing.T) {
 	t.Run("insecure", func(t *testing.T) {
 		run := runWith(map[observe.Phase]time.Duration{observe.PhaseTLS: time.Millisecond})
 		run.Insecure = true
-		run.Samples[0].Hops[0].TLS = &observe.TLSInfo{Insecure: true}
+		run.Samples[0].Hops[0].TLS = &observe.TLSInfo{Insecure: true, VerifyError: &observe.VerifyError{Category: "unknown_authority"}}
 		if !hasFinding(Evaluate(run, "target"), "tls.insecure") {
 			t.Fatal("missing finding")
+		}
+		if hasFinding(Evaluate(run, "target"), "tls.verify_failed") {
+			t.Fatal("verification was disabled, so it cannot fail")
 		}
 	})
 	t.Run("secure", func(t *testing.T) {

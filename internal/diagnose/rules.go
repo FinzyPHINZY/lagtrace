@@ -392,6 +392,9 @@ func evalTLSExpiring(run *observe.Run, target string) []observe.Finding {
 	return []observe.Finding{base("tls.expiring", severity, "high", fmt.Sprintf("TLS certificate expires in %d days", *h.TLS.DaysRemaining), "The peer certificate validity period ends within the configured warning window.", target, evid(h, observe.PhaseTLS))}
 }
 func evalTLSVerifyFailed(run *observe.Run, target string) []observe.Finding {
+	if run.Insecure {
+		return nil
+	}
 	var h *observe.Hop
 	for _, ref := range allHops(run) {
 		if ref.value.TLS != nil && ref.value.TLS.VerifyError != nil {
