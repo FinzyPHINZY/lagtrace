@@ -41,6 +41,7 @@ func NewDNSServer(t *testing.T, zone map[string]DNSAnswer) *DNSServer {
 		records[strings.ToLower(dns.Fqdn(name))] = answer
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
 	handler := dns.HandlerFunc(func(w dns.ResponseWriter, req *dns.Msg) {
 		resp := new(dns.Msg)
 		resp.SetReply(req)
