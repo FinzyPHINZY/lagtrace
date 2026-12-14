@@ -45,6 +45,9 @@ type RunSpec struct {
 	Tool                                                         observe.ToolInfo
 	resolveDNS                                                   func(context.Context, *observe.Clock, *observe.IDGen, string, dnsprobe.Options) (*observe.DNSResult, *observe.ErrorInfo)
 	hopStartNS                                                   *int64
+	currentConnectionID                                          string
+	currentProxyInfo                                             *observe.ProxyInfo
+	reuseUnavailableReason                                       string
 }
 
 type StatusMatcher interface {

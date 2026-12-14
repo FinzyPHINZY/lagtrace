@@ -36,13 +36,18 @@ func runHop(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec Ru
 	}
 	phases := emptyPhases(ids)
 	hop := observe.Hop{ID: ids.Next("hop"), URL: target.String(), ConnectAttempts: []observe.ConnectAttempt{}, Phases: phases}
+	hop.ReuseUnavailableReason = spec.reuseUnavailableReason
 	defer func() {
 		phases[observe.PhaseTotal] = observe.Measured(ids.Next("obs"), observe.PhaseTotal, started, clk.Now())
 	}()
 	if session != nil {
 		hop.Reused = true
 		hop.ReuseUnavailableReason = ""
-		hop.ConnectionID = "conn_reused"
+		hop.ConnectionID = spec.currentConnectionID
+		hop.Proxy = spec.currentProxyInfo
+		for _, phase := range []observe.Phase{observe.PhaseDNS, observe.PhaseTCPConnect, observe.PhaseProxyConnect, observe.PhaseTLS} {
+			phases[phase] = observe.Unavailable(ids.Next("obs"), phase, "reused_connection")
+		}
 		defer func() {
 			if session != nil && !session.Alive() {
 				_ = session.Close()
@@ -230,9 +235,6 @@ func runHTTP(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec R
 		ex.Err = &observe.ErrorInfo{Category: observe.ErrorTimeoutTotal, Phase: phase, Message: "overall timeout exceeded"}
 		hop.Error = ex.Err
 	}
-	if spec.ExpectStatus != nil && ex.Info.Status != 0 && !spec.ExpectStatus.Match(ex.Info.Status) {
-		hop.Error = &observe.ErrorInfo{Category: observe.ErrorHTTPProtocol, Phase: observe.PhaseTTFBWait, Message: "response status did not match expectation"}
-	}
 	for _, p := range observe.PhaseOrder {
 		if hop.Phases[p].UnavailableReason == "not_reached" && hop.Error != nil {
 			hop.Phases[p] = observe.Unavailable(ids.Next("obs"), p, "not_reached")
@@ -320,7 +322,11 @@ func sanitizeHop(hop *observe.Hop, target *url.URL, redactor *security.Redactor)
 		hop.HTTP.StatusText = redactor.Text(hop.HTTP.StatusText)
 		hop.HTTP.Location = redactLocation(redactor, target, hop.HTTP.Location)
 		for k, v := range hop.HTTP.Headers {
-			hop.HTTP.Headers[k] = redactor.Text(v)
+			if http.CanonicalHeaderKey(k) == "Location" {
+				hop.HTTP.Headers[k] = redactLocation(redactor, target, v)
+			} else {
+				hop.HTTP.Headers[k] = redactor.Text(v)
+			}
 		}
 	}
 }

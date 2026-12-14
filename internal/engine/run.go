@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/netip"
 	"runtime"
@@ -55,21 +56,13 @@ func Run(ctx context.Context, spec RunSpec) *observe.Run {
 	}
 	totalCtx, totalCancel := context.WithTimeout(ctx, spec.Timeout)
 	defer totalCancel()
-	startNS := int64(0)
-	spec.hopStartNS = &startNS
-	hop, sess := runHop(totalCtx, clk, ids, spec, spec.Target, nil)
-	if sess != nil {
-		defer sess.Close()
+	spec.Redactor = redactor
+	session := runSamples(totalCtx, clk, ids, spec, result)
+	if session != nil {
+		defer session.Close()
 	}
-	sanitizeHop(&hop, spec.Target, redactor)
-	sample := observe.Sample{Index: 1, Status: sampleStatus(hop), Hops: []observe.Hop{hop}}
-	if spec.ExpectStatus != nil && hop.HTTP != nil {
-		matched := spec.ExpectStatus.Match(hop.HTTP.Status)
-		sample.ExpectStatusMatched = &matched
-	}
-	result.Samples = append(result.Samples, sample)
 	result.DurationNS = clk.Now()
-	result.Status = runStatus(ctx, hop)
+	result.Status = runStatus(ctx, totalCtx, result.Samples)
 	return result
 }
 
@@ -92,11 +85,19 @@ func sampleStatus(h observe.Hop) string {
 	}
 	return "ok"
 }
-func runStatus(ctx context.Context, h observe.Hop) string {
+func runStatus(ctx, totalCtx context.Context, samples []observe.Sample) string {
 	if errorsIsCancel(ctx.Err()) {
 		return "interrupted"
 	}
-	return sampleStatus(h)
+	if errors.Is(totalCtx.Err(), context.DeadlineExceeded) {
+		return "failed"
+	}
+	for _, sample := range samples {
+		if sample.Status == "failed" {
+			return "failed"
+		}
+	}
+	return "ok"
 }
 func errorsIsCancel(err error) bool { return err == context.Canceled }
 
