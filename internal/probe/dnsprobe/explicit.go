@@ -85,7 +85,14 @@ func (l *explicitLookuper) lookup(ctx context.Context, family, host string) ([]n
 
 func (l *explicitLookuper) exchange(ctx context.Context, msg *dns.Msg, network string) (*dns.Msg, string, error) {
 	client := &dns.Client{Net: network, Timeout: 5 * time.Second}
-	resp, _, err := client.ExchangeContext(ctx, msg, l.server)
+	conn, err := client.DialContext(ctx, l.server)
+	if err != nil {
+		return nil, network, err
+	}
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	resp, _, err := client.ExchangeWithConnContext(ctx, msg, conn)
 	return resp, network, err
 }
 
@@ -112,3 +119,5 @@ func dnsRcode(code int) string {
 	}
 	return fmt.Sprintf("RCODE%d", code)
 }
+
+func rcodeError(code int) error { return fmt.Errorf("DNS response: %s", dnsRcode(code)) }

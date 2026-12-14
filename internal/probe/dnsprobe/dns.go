@@ -98,7 +98,7 @@ func resolveWith(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, ho
 			for _, addr := range addrs {
 				q.Answers = append(q.Answers, addr.String())
 			}
-			if errors.Is(err, context.Canceled) && earlyCancel.Load() {
+			if earlyCancel.Load() && errors.Is(lookupCtx.Err(), context.Canceled) {
 				q.Outcome = "abandoned"
 			} else if err != nil {
 				q.DurationNS = int64Ptr(clk.Now() - start)
