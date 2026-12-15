@@ -28,6 +28,10 @@ type dialResult struct {
 }
 
 func Dial(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, addrs []netip.Addr, port uint16, opts Options) (net.Conn, []observe.ConnectAttempt, *observe.ErrorInfo) {
+	return dialWith(ctx, clk, ids, addrs, port, opts, (&net.Dialer{}).DialContext)
+}
+
+func dialWith(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, addrs []netip.Addr, port uint16, opts Options, dial func(context.Context, string, string) (net.Conn, error)) (net.Conn, []observe.ConnectAttempt, *observe.ErrorInfo) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -61,7 +65,6 @@ func Dial(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, addrs []n
 		dialCtx, cancel = context.WithCancel(ctx)
 	}
 	defer cancel()
-	dialer := &net.Dialer{}
 	results := make(chan dialResult, len(ordered))
 	attempts := make([]*observe.ConnectAttempt, len(ordered))
 	started, active := 0, 0
@@ -76,7 +79,7 @@ func Dial(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, addrs []n
 		ap := netip.AddrPortFrom(addr, port)
 		record := observe.ConnectAttempt{ID: ids.Next("connect"), Address: ap, Family: familyName(addr), StartNS: start}
 		go func() {
-			conn, err := dialer.DialContext(dialCtx, "tcp", net.JoinHostPort(addr.String(), strconv.Itoa(int(port))))
+			conn, err := dial(dialCtx, "tcp", net.JoinHostPort(addr.String(), strconv.Itoa(int(port))))
 			end := clk.Now()
 			record.EndNS = end
 			if conn != nil {

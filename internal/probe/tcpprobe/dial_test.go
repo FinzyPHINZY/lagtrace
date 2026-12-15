@@ -152,9 +152,11 @@ func TestDialAllRefused(t *testing.T) {
 }
 
 func TestDialTimeout(t *testing.T) {
-	blackhole := testfix.BlackholeAddr(t)
 	start := time.Now()
-	_, attempts, errInfo := Dial(context.Background(), observe.NewClock(), &observe.IDGen{}, []netip.Addr{blackhole.Addr()}, uint16(blackhole.Port()), Options{Family: dnsprobe.FamilyIPv4, Timeout: 300 * time.Millisecond})
+	_, attempts, errInfo := dialWith(context.Background(), observe.NewClock(), &observe.IDGen{}, []netip.Addr{netip.MustParseAddr("127.0.0.1")}, 9, Options{Family: dnsprobe.FamilyIPv4, Timeout: 300 * time.Millisecond}, func(ctx context.Context, _, _ string) (net.Conn, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
 	if time.Since(start) >= 600*time.Millisecond {
 		t.Errorf("Dial took %s, want <600ms", time.Since(start))
 	}
