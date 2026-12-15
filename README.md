@@ -1,8 +1,75 @@
 # lagtrace
 
-Find out where the time goes when an API is slow.
+**Find out why an API is slow or failing, from your terminal, without guessing which part of the network is to blame.**
 
-`lagtrace diagnose <url>` measures DNS, TCP, proxy CONNECT, TLS, request write, first byte, body download and total time. It records connection attempts and redirects, then links each finding to the measurements that support it. It runs locally, without an account or telemetry.
+[![CI](https://github.com/FinzyPHINZY/lagtrace/actions/workflows/ci.yml/badge.svg)](https://github.com/FinzyPHINZY/lagtrace/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+
+```text
+$ lagtrace diagnose https://api.example.com/orders
+```
+
+## The problem
+
+"The API is slow" is one of the most common and least precise bug reports in software. The delay could sit in any of half a dozen places: DNS resolution, the TCP connection, a corporate proxy, the TLS handshake, the server thinking, or the response body crawling over the wire. Each layer has its own tool (`dig`, `curl -w`, `openssl s_client`, `traceroute`), each with its own output format, and none of them tell you how their numbers relate.
+
+So engineers guess. They flush DNS caches, restart pods, blame the network team, or roll back a deploy, often before anyone has measured where the time actually went.
+
+## What lagtrace does
+
+One command runs a coordinated diagnostic against a URL and answers three questions:
+
+1. **Where did the time go?** Every phase (DNS, TCP connect, proxy CONNECT, TLS, request write, wait for first byte, body download) is measured on a single monotonic clock and shown as a waterfall.
+2. **What does that suggest?** Seventeen versioned finding rules turn the measurements into plain-language findings, such as "waiting for first byte dominates" or "IPv6 failed and the client fell back to IPv4".
+3. **How sure can we be?** Every finding cites the exact observations it is based on, states its confidence and limitations, and suggests a next command to run.
+
+That last point is the core design principle: **lagtrace separates observed facts from hypotheses.** Client-side timing can show that the server took 900 ms to send its first byte; it cannot prove the database was the cause, so lagtrace never claims that.
+
+Here is a real run against the local slow-server lab included in this repository:
+
+```text
+$ lagtrace diagnose --insecure https://127.0.0.1:18081/
+GET https://127.0.0.1:18081/ → 200 OK · HTTP/2.0 · 127.0.0.1:18081 (IPv4)
+!! TLS verification disabled (--insecure)
+
+  DNS lookup                —
+  TCP connect          204 µs
+  Proxy CONNECT             —
+  TLS handshake         16 ms  TLS 1.3 · h2 · cert valid 364 days
+  Request write         17 ms
+  Wait (first byte)   1203 ms
+  Body download         83 µs  2 bytes
+  ─────────────────────────
+  Total               1219 ms
+
+Findings
+  ● The --insecure option was enabled [warning · confidence: high]
+  ● Waiting for first byte dominates (99% of total) [warning · confidence: high]
+```
+
+The network was fine. The connection and handshake took milliseconds, and the server spent 1.2 seconds before responding. That is the difference between "investigate the application" and an afternoon spent changing DNS settings.
+
+## Real-world examples
+
+**A deploy makes checkout slow.** ✅ *Supported today.* Run `lagtrace diagnose` against the checkout endpoint. If DNS, TCP and TLS are unchanged but first-byte wait jumped from 80 ms to 900 ms, the regression is on the server or its upstream path, not the network. Use `--samples 10` to see whether it persists on warm connections.
+
+**An API works on a laptop but fails in a container.** ◐ *Partially supported.* Run the same command with `--format json` in both environments. The reports show the resolved addresses, IPv4/IPv6 attempts, proxy use and the exact phase that failed, so the difference between the two environments becomes visible. A built-in `compare` command is planned.
+
+**A custom domain breaks after a DNS or certificate change.** ◐ *Partially supported.* `diagnose` reports DNS answers, the certificate's SANs and expiry, and trust or hostname verification failures, all without turning verification off. Standalone `dns` and `tls` inspection commands are planned.
+
+**A team wants to catch latency regressions before release.** 🔜 *Planned.* Repeatable benchmarks against old and new staging builds that fail CI when latency budgets regress.
+
+**Customers report intermittent outages nobody can reproduce.** 🔜 *Planned.* Bounded continuous probes that keep failed samples locally and produce a redacted incident report to share.
+
+## Engineering highlights
+
+- **Accurate, honest timing.** One monotonic clock across all phases. A phase that did not happen is reported as unavailable, never as zero. Phase timings are checked against `curl` on local fixtures within stated tolerances.
+- **Happy Eyeballs dialing** (RFC 8305) with evidence for every connection attempt, so a broken IPv6 path shows up instead of silently costing 250 ms.
+- **Evidence-linked findings.** Each finding has a stable rule ID and version, severity, confidence, the observation IDs that support it, its limitations, and next steps. There are no opaque scores.
+- **Safe by default.** TLS verification is on unless explicitly disabled, and `--insecure` runs are visibly marked. Credentials in URLs, headers and error messages are redacted before output. Hostile server strings are escaped so they cannot inject terminal control sequences. Unsafe HTTP methods require `--allow-unsafe`.
+- **A stable machine contract.** `--format json` emits a versioned [JSON Schema](api/schema/v1.json) document with integer-nanosecond timings, suitable for scripts and CI.
+- **Tested like infrastructure.** Unit tests run against local DNS, TLS, HTTP/2 and proxy fixtures, with goroutine-leak, cancellation and resource checks. A Docker lab reproduces seven real failure modes. CI runs on Linux, macOS and Windows.
+- **Local-first.** A single static Go binary with no account, telemetry or hosted service, distributed through Homebrew, Scoop, `.deb`/`.rpm`, install scripts and `go install`.
 
 ## Install
 
@@ -40,47 +107,19 @@ go install github.com/FinzyPHINZY/lagtrace/cmd/lagtrace@latest
 
 You can also download a release archive manually. Verify its SHA-256 digest against `checksums.txt`. A browser-downloaded macOS binary may need `xattr -d com.apple.quarantine lagtrace`. On Windows, use “More info → Run anyway” if SmartScreen warns about a browser-downloaded binary.
 
-## First command
+## Usage
 
 ```sh
 lagtrace diagnose https://api.example.com/orders
+lagtrace diagnose --samples 5 https://api.example.com/orders     # cold vs warm connections
+lagtrace diagnose --format json -o report.json https://example.com
 ```
 
-The following output was captured from the [local slow-first-byte lab](examples/lab/README.md). Values vary with the machine and run:
-
-```text
-$ lagtrace diagnose --insecure https://127.0.0.1:18081/
-GET https://127.0.0.1:18081/ → 200 OK · HTTP/2.0 · 127.0.0.1:18081 (IPv4)
-!! TLS verification disabled (--insecure)
-
-  DNS lookup                —
-  TCP connect          204 µs
-  Proxy CONNECT             —
-  TLS handshake         16 ms  TLS 1.3 · h2 · cert valid 364 days
-  Request write         17 ms
-  Wait (first byte)   1203 ms
-  Body download         83 µs  2 bytes
-  ─────────────────────────
-  Total               1219 ms
-
-Findings
-  ● The --insecure option was enabled [warning · confidence: high]
-  ● Waiting for first byte dominates (99% of total) [warning · confidence: high]
-```
+Try every finding locally with the [diagnostic lab](examples/lab/README.md): slow first byte, slow DNS, slow TLS, an expiring certificate, a wrong hostname, a broken IPv6 address and a redirect chain.
 
 ## Reading the waterfall
 
 Each phase is measured on one monotonic clock. A dash means that phase was unavailable or did not apply; it is never treated as zero. Phases may overlap, so their durations need not add to the total. The TCP row includes failed or staggered connection attempts. “Wait (first byte)” starts after the request is written and ends at the first response byte; it cannot identify the exact server-side cause. See [timing semantics](guide/timing.md) and [finding rules](guide/findings.md).
-
-## Common scenarios
-
-| Scenario from the product brief | Release 1.0 coverage |
-|---|---|
-| Checkout slows after deployment | ✅ First-byte and setup timings with evidence-linked findings |
-| Laptop works, container fails | ◐ Run in each environment and compare JSON manually; `compare` follows in 1.2 |
-| Domain fails after DNS or certificate change | ◐ `diagnose` shows DNS and TLS evidence; standalone inspection follows in 1.1 |
-| Benchmark before a backend release | 🔜 Planned beyond 1.0 |
-| Monitor intermittent outages | 🔜 Planned beyond 1.0 |
 
 ## Flags
 
