@@ -70,7 +70,7 @@ Findings
 
 ## Reading the waterfall
 
-Each phase is measured on one monotonic clock. A dash means that phase was unavailable or did not apply; it is never treated as zero. Phases may overlap, so their durations need not add to the total. The TCP row includes failed or staggered connection attempts. “Wait (first byte)” starts after the request is written and ends at the first response byte; it cannot identify the exact server-side cause. See [timing semantics](docs/timing.md) and [finding rules](docs/findings.md).
+Each phase is measured on one monotonic clock. A dash means that phase was unavailable or did not apply; it is never treated as zero. Phases may overlap, so their durations need not add to the total. The TCP row includes failed or staggered connection attempts. “Wait (first byte)” starts after the request is written and ends at the first response byte; it cannot identify the exact server-side cause. See [timing semantics](guide/timing.md) and [finding rules](guide/findings.md).
 
 ## Common scenarios
 
@@ -94,12 +94,12 @@ Global output flags: `--format human|json`, `-o, --output`, `-v, --verbose`, `-q
 
 ## JSON and exit codes
 
-`lagtrace diagnose --format json <url>` writes one schema v1 document. It includes the method, per-sample hops, phase observations in integer nanoseconds, aggregates, and findings with evidence IDs. The [schema](api/schema/v1.json) is the machine contract; see the [field reference](docs/json-schema.md). `-o report.json` writes with mode `0600` on Unix.
+`lagtrace diagnose --format json <url>` writes one schema v1 document. It includes the method, per-sample hops, phase observations in integer nanoseconds, aggregates, and findings with evidence IDs. The [schema](api/schema/v1.json) is the machine contract; see the [field reference](guide/json-schema.md). `-o report.json` writes with mode `0600` on Unix.
 
 Exit codes: `0` success, `1` diagnostic failure or status expectation mismatch, `2` invalid input, `3` internal error, `130` interruption. A non-2xx HTTP status alone is evidence and does not cause exit 1. A partial report is emitted on diagnostic failure and interruption.
 
 ## Roadmap
 
-The [roadmap](docs/roadmap.md) starts with standalone DNS and TLS inspection (1.1), comparison and self-check (1.2), then additional protocol commands and configuration (1.3). Benchmarking and monitoring follow in later phases; they are not part of release 1.0.
+The roadmap starts with standalone DNS and TLS inspection (1.1), comparison and self-check (1.2), then additional protocol commands and configuration (1.3). Benchmarking and monitoring follow in later phases; they are not part of release 1.0.
 
 See [local lab](examples/lab/README.md), [security policy](SECURITY.md), [contribution guide](CONTRIBUTING.md), and [changelog](CHANGELOG.md).

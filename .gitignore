@@ -5,3 +5,7 @@
 /lagtrace
 *.test
 coverage.out
+
+# Private planning notes (kept local, never published)
+/docs/
+/product.md
