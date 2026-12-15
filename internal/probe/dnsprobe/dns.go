@@ -206,6 +206,8 @@ func dnsErrorInfo(err error, rcode *string) *observe.ErrorInfo {
 			}
 		} else if errors.Is(err, context.DeadlineExceeded) {
 			category = observe.ErrorDNSTimeout
+		} else if netErr := net.Error(nil); errors.As(err, &netErr) && netErr.Timeout() {
+			category = observe.ErrorDNSTimeout
 		}
 	}
 	return &observe.ErrorInfo{Category: category, Phase: observe.PhaseDNS, Message: err.Error()}
