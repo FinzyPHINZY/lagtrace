@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
-	"syscall"
 	"time"
 
 	"github.com/FinzyPHINZY/lagtrace/internal/observe"
@@ -219,10 +218,10 @@ func classifyAttemptError(err, errorCtx error) observe.ConnectOutcome {
 	if errors.As(err, &netErr) && netErr.Timeout() {
 		return observe.ConnectTimeout
 	}
-	if errors.Is(err, syscall.ECONNREFUSED) {
+	if isRefused(err) {
 		return observe.ConnectRefused
 	}
-	if errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.EHOSTUNREACH) {
+	if isUnreachable(err) {
 		return observe.ConnectUnreachable
 	}
 	return observe.ConnectError
