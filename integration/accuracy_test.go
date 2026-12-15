@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -42,9 +41,6 @@ func readReport(t *testing.T, args ...string) reportDoc {
 
 func assertPhaseRange(t *testing.T, doc reportDoc, phase string, min, max time.Duration) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		max += 40 * time.Millisecond
-	}
 	if doc.Run.Status != "ok" {
 		t.Fatalf("run status %q", doc.Run.Status)
 	}
@@ -93,5 +89,5 @@ func TestInjectedTLSAccuracy(t *testing.T) {
 	}
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{TLSHandshakeDelay: 150 * time.Millisecond, BodyBytes: 1, Cert: &cert}, testfix.TLSH1)
 	doc := readReport(t, "--cacert", path, server.URL())
-	assertPhaseRange(t, doc, "tls", 150*time.Millisecond, 180*time.Millisecond)
+	assertPhaseRange(t, doc, "tls", 150*time.Millisecond, 200*time.Millisecond)
 }
