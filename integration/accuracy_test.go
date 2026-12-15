@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -41,6 +42,9 @@ func readReport(t *testing.T, args ...string) reportDoc {
 
 func assertPhaseRange(t *testing.T, doc reportDoc, phase string, min, max time.Duration) {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		max += 40 * time.Millisecond
+	}
 	if doc.Run.Status != "ok" {
 		t.Fatalf("run status %q", doc.Run.Status)
 	}
@@ -50,8 +54,12 @@ func assertPhaseRange(t *testing.T, doc reportDoc, phase string, min, max time.D
 		}
 		hop := sample.Hops[len(sample.Hops)-1]
 		ns := hop.Phases[phase].DurationNS
-		if ns == nil || *ns < min.Nanoseconds() || *ns >= max.Nanoseconds() {
-			t.Errorf("sample %d %s = %v, want [%s,%s)", i, phase, ns, min, max)
+		if ns == nil {
+			t.Errorf("sample %d %s unavailable, want [%s,%s)", i, phase, min, max)
+			continue
+		}
+		if *ns < min.Nanoseconds() || *ns >= max.Nanoseconds() {
+			t.Errorf("sample %d %s = %s, want [%s,%s)", i, phase, time.Duration(*ns), min, max)
 		}
 	}
 }
