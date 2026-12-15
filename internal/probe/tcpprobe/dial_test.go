@@ -74,6 +74,7 @@ func TestNoLeakedConns(t *testing.T) {
 }
 
 func testDialStaggerAndLoser(t *testing.T) {
+	requireLoopbackAlias(t)
 	blackhole := testfix.BlackholeAddr(t)
 	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 2), Port: int(blackhole.Port())})
 	if err != nil {
@@ -110,6 +111,7 @@ func testDialStaggerAndLoser(t *testing.T) {
 }
 
 func TestDialRefusedMovesOnImmediately(t *testing.T) {
+	requireLoopbackAlias(t)
 	listener := listen4(t)
 	peer := make(chan net.Conn, 1)
 	go func() {
@@ -140,6 +142,7 @@ func TestDialRefusedMovesOnImmediately(t *testing.T) {
 }
 
 func TestDialAllRefused(t *testing.T) {
+	requireLoopbackAlias(t)
 	first := closedPort(t)
 	second := netip.MustParseAddr("127.0.0.2")
 	_, attempts, errInfo := Dial(context.Background(), observe.NewClock(), &observe.IDGen{}, []netip.Addr{first.Addr(), second}, uint16(first.Port()), Options{Family: dnsprobe.FamilyIPv4})
@@ -166,6 +169,15 @@ func TestDialTimeout(t *testing.T) {
 	if len(attempts) != 1 || attempts[0].Outcome != observe.ConnectTimeout {
 		t.Fatalf("attempts = %#v", attempts)
 	}
+}
+
+func requireLoopbackAlias(t *testing.T) {
+	t.Helper()
+	l, err := net.Listen("tcp4", "127.0.0.2:0")
+	if err != nil {
+		t.Skipf("127.0.0.2 is not a local address (%v); on macOS run: sudo ifconfig lo0 alias 127.0.0.2 up", err)
+	}
+	_ = l.Close()
 }
 
 func listen4(t *testing.T) *net.TCPListener {

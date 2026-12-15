@@ -22,6 +22,8 @@ jobs:
           go-version: ${{ matrix.go }}
       - if: runner.os == 'Windows'
         run: choco install make --yes --no-progress
+      - if: runner.os == 'macOS'
+        run: sudo ifconfig lo0 alias 127.0.0.2 up
       - shell: bash
         run: make lint test
 
