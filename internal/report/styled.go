@@ -203,7 +203,11 @@ func writeStyledPhases(b *bytes.Buffer, p palette, h *observe.Hop, o StyledOptio
 		row := fmt.Sprintf("  %s %s", p.muted.Render(fmt.Sprintf("%-18s", PhaseLabel(ph))), valueText)
 		if bars {
 			bar := waterfall(obs, total, bw)
-			row += "  " + p.phase(ph).Render(bar) + strings.Repeat(" ", bw-len([]rune(bar)))
+			row += "  "
+			if bar != "" {
+				row += p.phase(ph).Render(bar)
+			}
+			row += strings.Repeat(" ", bw-len([]rune(bar)))
 		}
 		var details []string
 		if o.Verbose && obs != nil && obs.UnavailableReason != "" {

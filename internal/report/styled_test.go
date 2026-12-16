@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -198,5 +199,12 @@ func TestBarPlacement(t *testing.T) {
 	}
 	if got := Bar(20, 30, 0, 0, 10); got != "" {
 		t.Fatalf("%q", got)
+	}
+}
+
+func TestStyledNoEmptyStyleSequences(t *testing.T) {
+	out := styled(t, slowTTFBRun(), StyledOptions{Color: true, Width: 100})
+	if regexp.MustCompile(`\x1b\[[0-9;]*m\x1b\[0m`).MatchString(out) {
+		t.Fatalf("%q", out)
 	}
 }
