@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/lipgloss"
+
 	"github.com/FinzyPHINZY/lagtrace/internal/observe"
 	"github.com/FinzyPHINZY/lagtrace/internal/security"
 )
@@ -217,5 +219,39 @@ func TestStyledHeaderIgnoresEmptyHTTPStatus(t *testing.T) {
 	out := styled(t, run, StyledOptions{Color: false, Width: 100})
 	if head := strings.SplitN(out, "\n", 2)[0]; !strings.Contains(head, "→ interrupted") {
 		t.Fatal(head)
+	}
+}
+
+func TestStyledRowsFitWidth(t *testing.T) {
+	for _, width := range []int{70, 80, 100, 120, 200} {
+		run := slowTTFBRun()
+		days := 364
+		run.Samples[0].Hops[0].TLS.DaysRemaining = &days
+		out := styled(t, run, StyledOptions{Color: true, Width: width})
+		for _, line := range strings.Split(out, "\n")[1:] {
+			if w := lipgloss.Width(line); w > width {
+				t.Fatalf("width %d: line is %d wide: %q", width, w, line)
+			}
+		}
+	}
+}
+
+func TestStyledFindingsWrapKeepsIndent(t *testing.T) {
+	run := testRun()
+	run.Findings = []observe.Finding{{RuleID: "r", Severity: "warning", Confidence: "high", Summary: "s", Explanation: strings.Repeat("word ", 40)}}
+	out := styled(t, run, StyledOptions{Color: false, Width: 60})
+	var body []string
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "│") && strings.Contains(line, "word") {
+			body = append(body, line)
+		}
+	}
+	if len(body) < 2 {
+		t.Fatalf("explanation did not wrap:\n%s", out)
+	}
+	for _, line := range body {
+		if !strings.HasPrefix(line, "│   word") {
+			t.Fatalf("lost indent: %q\n%s", line, out)
+		}
 	}
 }

@@ -175,22 +175,47 @@ func slowestPhase(h *observe.Hop) observe.Phase {
 	return best
 }
 
-func barWidth(width int) int {
-	w := width - 50
-	if w < 10 {
-		w = 10
+func BarWidth(width, detailWidth int) int {
+	w := width - 32
+	if detailWidth > 40 {
+		detailWidth = 40
+	}
+	if detailWidth > 0 {
+		w -= detailWidth + 2
 	}
 	if w > 100 {
 		w = 100
+	}
+	if width < 70 || w < 10 {
+		return 0
 	}
 	return w
 }
 
 func writeStyledPhases(b *bytes.Buffer, p palette, h *observe.Hop, o StyledOptions) {
-	bars := o.Width >= 70
-	bw := barWidth(o.Width)
 	slowest := slowestPhase(h)
 	total := h.Phases[observe.PhaseTotal]
+	details := make(map[observe.Phase]string, len(observe.PhaseOrder))
+	detailWidth := 0
+	for _, ph := range observe.PhaseOrder {
+		obs := h.Phases[ph]
+		var parts []string
+		if o.Verbose && obs != nil && obs.UnavailableReason != "" {
+			parts = append(parts, p.muted.Render("("+clean(obs.UnavailableReason)+")"))
+		}
+		parts = append(parts, phaseDetail(ph, h)...)
+		if h.Error != nil && h.Error.Phase == ph {
+			parts = append(parts, p.red.Render("✗ "+clean(h.Error.Message)))
+		}
+		if ph == slowest {
+			parts = append(parts, p.bold.Render("◀ slowest"))
+		}
+		details[ph] = strings.Join(parts, "  ")
+		if w := lipgloss.Width(details[ph]); w > detailWidth {
+			detailWidth = w
+		}
+	}
+	bw := BarWidth(o.Width, detailWidth)
 	for _, ph := range observe.PhaseOrder {
 		obs := h.Phases[ph]
 		value := "—"
@@ -206,7 +231,7 @@ func writeStyledPhases(b *bytes.Buffer, p palette, h *observe.Hop, o StyledOptio
 			valueText = p.muted.Render(valueText)
 		}
 		row := fmt.Sprintf("  %s %s", p.muted.Render(fmt.Sprintf("%-18s", PhaseLabel(ph))), valueText)
-		if bars {
+		if bw > 0 {
 			bar := waterfall(obs, total, bw)
 			row += "  "
 			if bar != "" {
@@ -214,19 +239,8 @@ func writeStyledPhases(b *bytes.Buffer, p palette, h *observe.Hop, o StyledOptio
 			}
 			row += strings.Repeat(" ", bw-len([]rune(bar)))
 		}
-		var details []string
-		if o.Verbose && obs != nil && obs.UnavailableReason != "" {
-			details = append(details, p.muted.Render("("+clean(obs.UnavailableReason)+")"))
-		}
-		details = append(details, phaseDetail(ph, h)...)
-		if h.Error != nil && h.Error.Phase == ph {
-			details = append(details, p.red.Render("✗ "+clean(h.Error.Message)))
-		}
-		if ph == slowest {
-			details = append(details, p.bold.Render("◀ slowest"))
-		}
-		if len(details) > 0 {
-			row += "  " + strings.Join(details, "  ")
+		if details[ph] != "" {
+			row += "  " + details[ph]
 		}
 		b.WriteString(strings.TrimRight(row, " ") + "\n")
 	}
@@ -278,7 +292,22 @@ var severityRank = map[string]int{"error": 0, "warning": 1, "info": 2}
 func writeFindingsBox(b *bytes.Buffer, p palette, findings []observe.Finding, width int) {
 	sorted := append([]observe.Finding(nil), findings...)
 	sort.SliceStable(sorted, func(i, j int) bool { return rank(sorted[i].Severity) < rank(sorted[j].Severity) })
+	boxWidth := width - 2
+	if boxWidth > 100 {
+		boxWidth = 100
+	}
+	if boxWidth < 30 {
+		boxWidth = 30
+	}
+	inner := boxWidth - 4
 	var lines []string
+	add := func(indent int, style lipgloss.Style, text string) {
+		wrapped := style.Width(inner - indent).Render(text)
+		for _, l := range strings.Split(wrapped, "\n") {
+			lines = append(lines, strings.Repeat(" ", indent)+strings.TrimRight(l, " "))
+		}
+	}
+	plain := p.r.NewStyle()
 	for i, f := range sorted {
 		if i > 0 {
 			lines = append(lines, "")
@@ -290,26 +319,18 @@ func writeFindingsBox(b *bytes.Buffer, p palette, findings []observe.Finding, wi
 		case "warning":
 			icon, style = "▲", p.amber
 		}
-		lines = append(lines, style.Render(icon+" "+clean(f.Severity))+"  "+clean(f.Summary)+p.muted.Render("  · "+clean(f.Confidence)))
+		add(0, plain, style.Render(icon+" "+clean(f.Severity))+"  "+clean(f.Summary)+p.muted.Render("  · "+clean(f.Confidence)))
 		if f.Explanation != "" {
-			lines = append(lines, "  "+clean(f.Explanation))
+			add(2, plain, clean(f.Explanation))
 		}
 		for _, v := range f.Limitations {
-			lines = append(lines, p.muted.Render("  Limits: "+clean(v)))
+			add(2, p.muted, "Limits: "+clean(v))
 		}
 		for _, n := range f.Next {
-			lines = append(lines, "  Next: "+clean(n))
+			add(2, plain, "Next: "+clean(n))
 		}
 	}
-	boxWidth := width - 2
-	if boxWidth > 100 {
-		boxWidth = 100
-	}
-	if boxWidth < 30 {
-		boxWidth = 30
-	}
-	inner := boxWidth - 4
-	body := p.r.NewStyle().Width(inner).Render(strings.Join(lines, "\n"))
+	body := strings.Join(lines, "\n")
 	title := " Findings "
 	b.WriteString(p.muted.Render("╭"+title+strings.Repeat("─", boxWidth-2-len([]rune(title)))+"╮") + "\n")
 	for _, line := range strings.Split(body, "\n") {

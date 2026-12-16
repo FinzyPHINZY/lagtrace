@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/FinzyPHINZY/lagtrace/internal/observe"
 )
@@ -192,5 +193,23 @@ func TestModelNoColor(t *testing.T) {
 	m := feed(newTestModel(Options{Width: 100, Color: false}), append(baseEvents(), started(observe.PhaseDNS, 0), finished(observe.PhaseDNS, 0, 12), started(observe.PhaseTCPConnect, 12_000_000))...)
 	if v := m.View(); strings.Contains(v, "\x1b[") {
 		t.Fatalf("%q", v)
+	}
+}
+
+func TestModelRowsFitWidth(t *testing.T) {
+	tlsDone := finished(observe.PhaseTLS, 1, 5)
+	tlsDone.Detail = "TLS 1.3 · h2"
+	tcp := finished(observe.PhaseTCPConnect, 0, 1)
+	ttfb := ev(observe.ProgressPhaseFinished, observe.PhaseTTFBWait)
+	ttfb.DurationNS = ms(30)
+	ttfb.AtNS = 40_000_000
+	ttfb.Error = &observe.ErrorInfo{Phase: observe.PhaseTTFBWait, Message: "read tcp 127.0.0.1:50000->127.0.0.1:443: connection reset by peer"}
+	for _, width := range []int{70, 80, 100, 160} {
+		m := feed(newTestModel(Options{Width: width, Color: true}), append(baseEvents(), tcp, tlsDone, ttfb)...)
+		for _, line := range strings.Split(m.View(), "\n")[1:] {
+			if w := lipgloss.Width(line); w > width {
+				t.Fatalf("width %d: line is %d wide: %q", width, w, line)
+			}
+		}
 	}
 }

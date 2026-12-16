@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
 	"github.com/FinzyPHINZY/lagtrace/internal/observe"
@@ -73,19 +74,30 @@ func (m Model) samplesLine() string {
 }
 
 func (m Model) writeRows(b *strings.Builder, h *hopView) {
-	bars := m.opts.Width >= 70
-	bw := m.opts.Width - 50
-	if bw < 10 {
-		bw = 10
+	details := make(map[observe.Phase]string, len(observe.PhaseOrder))
+	detailWidth := 0
+	for _, p := range observe.PhaseOrder {
+		r := h.rows[p]
+		var parts []string
+		if r.state == rowDone && r.durationNS == nil && m.opts.Verbose && r.unavailable != "" {
+			parts = append(parts, m.styles.muted.Render("("+clean(r.unavailable)+")"))
+		}
+		if r.detail != "" {
+			parts = append(parts, clean(r.detail))
+		}
+		if r.err != "" {
+			parts = append(parts, m.styles.red.Render("✗ "+clean(r.err)))
+		}
+		details[p] = strings.Join(parts, "  ")
+		if w := lipgloss.Width(details[p]); w > detailWidth {
+			detailWidth = w
+		}
 	}
-	if bw > 100 {
-		bw = 100
-	}
+	bw := report.BarWidth(m.opts.Width, detailWidth)
 	for _, p := range observe.PhaseOrder {
 		r := h.rows[p]
 		label := m.styles.muted.Render(fmt.Sprintf("%-18s", report.PhaseLabel(p)))
-		var value, bar string
-		var details []string
+		var value string
 		switch {
 		case r.state == rowPending:
 			value = m.styles.muted.Render(fmt.Sprintf("%8s", "·"))
@@ -94,30 +106,28 @@ func (m Model) writeRows(b *strings.Builder, h *hopView) {
 			value = m.spin.View() + " " + report.FormatDuration(int64(elapsed/time.Nanosecond)) + "…"
 		case r.durationNS != nil:
 			value = fmt.Sprintf("%8s", report.FormatDuration(*r.durationNS))
-			if bars {
-				if text := report.Bar(r.startNS, *r.durationNS, h.startNS, h.latestNS-h.startNS, bw); text != "" {
-					bar = m.styles.phase(p).Render(text) + strings.Repeat(" ", bw-len([]rune(text)))
-				}
-			}
 		default:
 			value = m.styles.muted.Render(fmt.Sprintf("%8s", "—"))
-			if m.opts.Verbose && r.unavailable != "" {
-				details = append(details, m.styles.muted.Render("("+clean(r.unavailable)+")"))
-			}
-		}
-		if r.detail != "" {
-			details = append(details, clean(r.detail))
-		}
-		if r.err != "" {
-			details = append(details, m.styles.red.Render("✗ "+clean(r.err)))
 		}
 		line := "  " + label + " " + value
-		if bar != "" {
-			line += "  " + bar
+		if bw > 0 {
+			text := ""
+			if r.durationNS != nil {
+				text = report.Bar(r.startNS, *r.durationNS, h.startNS, h.latestNS-h.startNS, bw)
+			}
+			line += "  "
+			if text != "" {
+				line += m.styles.phase(p).Render(text)
+			}
+			line += strings.Repeat(" ", bw-len([]rune(text)))
 		}
-		if len(details) > 0 {
-			line += "  " + strings.Join(details, "  ")
+		if details[p] != "" {
+			line += "  " + details[p]
 		}
-		b.WriteString(strings.TrimRight(line, " ") + "\n")
+		line = strings.TrimRight(line, " ")
+		if m.opts.Width > 0 && lipgloss.Width(line) > m.opts.Width {
+			line = ansi.Truncate(line, m.opts.Width, "…")
+		}
+		b.WriteString(line + "\n")
 	}
 }

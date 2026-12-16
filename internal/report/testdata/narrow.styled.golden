@@ -15,5 +15,5 @@ GET https://example.test/path → [32m200 OK · HTTP/2.0 · 192.0.2.10:443 (IPv
 [2m│[0m total)[2m  · high[0m                                         [2m│[0m
 [2m│[0m   The server took 50 ms after the request was sent.    [2m│[0m
 [2m│[0m   Next: lagtrace diagnose --samples 5                  [2m│[0m
-[2m│[0m https://example.test/path                              [2m│[0m
+[2m│[0m   https://example.test/path                            [2m│[0m
 [2m╰────────────────────────────────────────────────────────╯[0m
