@@ -58,12 +58,14 @@ func Run(ctx context.Context, spec RunSpec) *observe.Run {
 	totalCtx, totalCancel := context.WithTimeout(ctx, spec.Timeout)
 	defer totalCancel()
 	spec.Redactor = redactor
+	spec.emit(observe.ProgressEvent{Kind: observe.ProgressRunStarted, Samples: spec.Samples, URL: result.Target})
 	session := runSamples(totalCtx, clk, ids, spec, result)
 	if session != nil {
 		defer session.Close()
 	}
 	result.DurationNS = clk.Now()
 	result.Status = runStatus(ctx, totalCtx, result.Samples)
+	spec.emit(observe.ProgressEvent{Kind: observe.ProgressRunFinished, Samples: spec.Samples, AtNS: result.DurationNS})
 	return result
 }
 

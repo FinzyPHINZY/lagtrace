@@ -37,6 +37,7 @@ func runHop(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec Ru
 	phases := emptyPhases(ids)
 	hop := observe.Hop{ID: ids.Next("hop"), URL: target.String(), ConnectAttempts: []observe.ConnectAttempt{}, Phases: phases}
 	hop.ReuseUnavailableReason = spec.reuseUnavailableReason
+	spec.emit(observe.ProgressEvent{Kind: observe.ProgressHopStarted, Sample: spec.sampleIndex, HopID: hop.ID, URL: spec.RedactorURL(target), RetryIndex: spec.retryIndex, AtNS: started})
 	defer func() {
 		phases[observe.PhaseTotal] = observe.Measured(ids.Next("obs"), observe.PhaseTotal, started, clk.Now())
 	}()
@@ -90,6 +91,7 @@ func runHop(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec Ru
 	dnsStart := clk.Now()
 	if spec.ConnectTo != "" && proxyURL == nil {
 		phases[observe.PhaseDNS] = observe.Unavailable(ids.Next("obs"), observe.PhaseDNS, "skipped_connect_to")
+		spec.phaseFinished(&hop, observe.PhaseDNS, dnsStart)
 		ap, err := parseConnectTo(spec.ConnectTo)
 		if err != nil {
 			return failHop(clk, ids, phases, hop, observe.PhaseTCPConnect, &observe.ErrorInfo{Category: observe.ErrorInternal, Phase: observe.PhaseTCPConnect, Message: "invalid connect-to address"}, started), nil
@@ -98,8 +100,10 @@ func runHop(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec Ru
 		connectPort = ap.Port()
 	} else if ip, err := netip.ParseAddr(connectHost); err == nil && proxyURL == nil {
 		phases[observe.PhaseDNS] = observe.Unavailable(ids.Next("obs"), observe.PhaseDNS, "ip_literal")
+		spec.phaseFinished(&hop, observe.PhaseDNS, dnsStart)
 		addresses = []netip.Addr{ip}
 	} else {
+		spec.phaseStarted(hop.ID, observe.PhaseDNS, dnsStart)
 		dnsCtx, cancel := context.WithTimeout(ctx, spec.DNSTimeout)
 		resolver := spec.resolveDNS
 		if resolver == nil {
@@ -116,8 +120,10 @@ func runHop(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec Ru
 		}
 		end := clk.Now()
 		phases[observe.PhaseDNS] = observe.Measured(ids.Next("obs"), observe.PhaseDNS, dnsStart, end)
+		spec.phaseFinished(&hop, observe.PhaseDNS, end)
 	}
 
+	spec.phaseStarted(hop.ID, observe.PhaseTCPConnect, clk.Now())
 	tcpCtx, cancelTCP := context.WithTimeout(ctx, spec.ConnectTimeout)
 	conn, attempts, dialErr := tcpprobe.Dial(tcpCtx, clk, ids, addresses, connectPort, tcpprobe.Options{Family: spec.Family, Timeout: spec.ConnectTimeout})
 	cancelTCP()
@@ -137,8 +143,10 @@ func runHop(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec Ru
 	if dialErr != nil {
 		return failHop(clk, ids, phases, hop, observe.PhaseTCPConnect, phaseError(dialErr, ctx, ctx, observe.PhaseTCPConnect), started), nil
 	}
+	spec.phaseFinished(&hop, observe.PhaseTCPConnect, clk.Now())
 	if proxyURL != nil && target.Scheme == "https" {
 		proxyStart := clk.Now()
+		spec.phaseStarted(hop.ID, observe.PhaseProxyConnect, proxyStart)
 		pctx, cancel := context.WithTimeout(ctx, spec.ConnectTimeout)
 		conn, status, err := proxyprobe.Connect(pctx, conn, proxyURL, net.JoinHostPort(target.Hostname(), strconv.Itoa(int(targetPort(target)))))
 		cancel()
@@ -155,6 +163,7 @@ func runHop(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec Ru
 	} else {
 		phases[observe.PhaseProxyConnect] = observe.Unavailable(ids.Next("obs"), observe.PhaseProxyConnect, "no_proxy")
 	}
+	spec.phaseFinished(&hop, observe.PhaseProxyConnect, clk.Now())
 
 	alpn := []string{"h2", "http/1.1"}
 	if spec.ForceProto == "http1.1" {
@@ -163,6 +172,7 @@ func runHop(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec Ru
 		alpn = []string{"h2"}
 	}
 	if target.Scheme == "https" {
+		spec.phaseStarted(hop.ID, observe.PhaseTLS, clk.Now())
 		tlsCtx, cancel := context.WithTimeout(ctx, spec.TLSTimeout)
 		serverName := spec.SNI
 		if serverName == "" {
@@ -183,6 +193,7 @@ func runHop(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec Ru
 		alpn = []string{"http/1.1"}
 		phases[observe.PhaseTLS] = observe.Unavailable(ids.Next("obs"), observe.PhaseTLS, "plain_http")
 	}
+	spec.phaseFinished(&hop, observe.PhaseTLS, clk.Now())
 	var proxyAbs *url.URL
 	if target.Scheme == "http" && proxyURL != nil {
 		proxyAbs = proxyURL
