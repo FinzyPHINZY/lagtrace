@@ -214,3 +214,19 @@ func TestProgressEventURLsAreRedacted(t *testing.T) {
 		}
 	}
 }
+
+func TestProgressIncludesHTTPPhases(t *testing.T) {
+	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{BodyBytes: 1}, testfix.PlainHTTP)
+	u, _ := url.Parse(server.URL())
+	rec := &recorder{}
+	runLocal(context.Background(), progressSpec(u, rec))
+	starts := rec.find(observe.ProgressPhaseStarted, observe.PhaseTTFBWait)
+	ends := rec.find(observe.ProgressPhaseFinished, observe.PhaseTTFBWait)
+	hopEnd := rec.find(observe.ProgressHopFinished, "")
+	if len(starts) != 1 || len(ends) != 1 || len(hopEnd) != 1 || starts[0] > ends[0] || ends[0] > hopEnd[0] {
+		t.Fatalf("ttfb start %v end %v hop end %v", starts, ends, hopEnd)
+	}
+	if len(rec.find(observe.ProgressPhaseStarted, observe.PhaseBodyDownload)) != 1 {
+		t.Fatalf("no body_download start: %v", rec.kinds())
+	}
+}

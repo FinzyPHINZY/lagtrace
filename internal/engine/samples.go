@@ -103,7 +103,7 @@ func runSample(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec
 			hopSpec.sampleIndex = index
 			hopSpec.retryIndex = retry
 			if spec.Progress != nil {
-				hopSpec.emitted = map[observe.Phase]bool{}
+				hopSpec.emitted = &phaseTracker{done: map[observe.Phase]bool{}, started: map[observe.Phase]int64{}}
 			}
 			hop, nextSession := runHop(ctx, clk, ids, hopSpec, u, reusable.session)
 			controlLocation = ""

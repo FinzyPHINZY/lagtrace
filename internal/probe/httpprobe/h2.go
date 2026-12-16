@@ -47,7 +47,7 @@ func (s *h2Session) RoundTrip(ctx context.Context, req *http.Request, maxBody in
 	events := &timingEvents{}
 	var firstByteSeen atomic.Bool
 	var timedOut atomic.Bool
-	trace, stopTimer := makeTrace(s.clk, events, ttfbTimeout, cancel, &firstByteSeen, &timedOut)
+	trace, stopTimer := makeTrace(s.clk, events, ttfbTimeout, cancel, &firstByteSeen, &timedOut, hookFrom(ctx))
 	defer stopTimer()
 	request := req.WithContext(httptrace.WithClientTrace(requestCtx, trace))
 	ex.Reused = s.requests.Add(1) > 1

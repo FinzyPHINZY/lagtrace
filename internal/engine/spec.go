@@ -51,7 +51,7 @@ type RunSpec struct {
 	reuseUnavailableReason                                       string
 	sampleIndex                                                  int
 	retryIndex                                                   int
-	emitted                                                      map[observe.Phase]bool
+	emitted                                                      *phaseTracker
 }
 
 type StatusMatcher interface {

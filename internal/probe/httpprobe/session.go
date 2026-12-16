@@ -80,7 +80,14 @@ func requestContext(ctx context.Context, req *http.Request) (context.Context, co
 	return context.WithCancel(ctx)
 }
 
-func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, cancel context.CancelFunc, firstByteSeen, timedOut *atomic.Bool) (*httptrace.ClientTrace, func()) {
+func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, cancel context.CancelFunc, firstByteSeen, timedOut *atomic.Bool, hook PhaseHook) (*httptrace.ClientTrace, func()) {
+	notify := func(calls ...func()) {
+		if hook != nil {
+			for _, c := range calls {
+				c()
+			}
+		}
+	}
 	var timerMu sync.Mutex
 	var timer *time.Timer
 	stopTimer := func() {
@@ -93,16 +100,26 @@ func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, 
 	trace := &httptrace.ClientTrace{
 		GotConn: func(info httptrace.GotConnInfo) {
 			events.mu.Lock()
-			if events.writeStart == 0 {
+			first := events.writeStart == 0
+			if first {
 				events.writeStart = clk.Now()
 			}
+			at := events.writeStart
 			events.reused = info.Reused
 			events.mu.Unlock()
+			if first {
+				notify(func() { hook(observe.PhaseRequestWrite, true, at) })
+			}
 		},
 		WroteRequest: func(info httptrace.WroteRequestInfo) {
 			events.mu.Lock()
+			first := events.writeEnd == 0
 			events.writeEnd = clk.Now()
+			at := events.writeEnd
 			events.mu.Unlock()
+			if first {
+				notify(func() { hook(observe.PhaseRequestWrite, false, at) }, func() { hook(observe.PhaseTTFBWait, true, at) })
+			}
 			if timeout > 0 && info.Err == nil {
 				timerMu.Lock()
 				timer = time.AfterFunc(timeout, func() {
@@ -117,11 +134,16 @@ func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, 
 		GotFirstResponseByte: func() {
 			firstByteSeen.Store(true)
 			events.mu.Lock()
-			if events.firstByte == 0 {
+			first := events.firstByte == 0
+			if first {
 				events.firstByte = clk.Now()
 			}
+			at := events.firstByte
 			events.mu.Unlock()
 			stopTimer()
+			if first {
+				notify(func() { hook(observe.PhaseTTFBWait, false, at) }, func() { hook(observe.PhaseBodyDownload, true, at) })
+			}
 		},
 		Got1xxResponse: func(int, textproto.MIMEHeader) error {
 			events.mu.Lock()
