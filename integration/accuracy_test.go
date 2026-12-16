@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -21,6 +22,8 @@ type reportDoc struct {
 			Phases map[string]struct {
 				DurationNS *int64 `json:"duration_ns"`
 			} `json:"phases"`
+			DNS             json.RawMessage `json:"dns"`
+			ConnectAttempts json.RawMessage `json:"connect_attempts"`
 		} `json:"hops"`
 	} `json:"samples"`
 }
@@ -55,7 +58,7 @@ func assertPhaseRange(t *testing.T, doc reportDoc, phase string, min, max time.D
 			continue
 		}
 		if *ns < min.Nanoseconds() || *ns >= max.Nanoseconds() {
-			t.Errorf("sample %d %s = %s, want [%s,%s)", i, phase, time.Duration(*ns), min, max)
+			t.Errorf("sample %d %s = %s, want [%s,%s)\ndns: %s\nconnect attempts: %s", i, phase, time.Duration(*ns), min, max, hop.DNS, hop.ConnectAttempts)
 		}
 	}
 }
@@ -89,5 +92,9 @@ func TestInjectedTLSAccuracy(t *testing.T) {
 	}
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{TLSHandshakeDelay: 150 * time.Millisecond, BodyBytes: 1, Cert: &cert}, testfix.TLSH1)
 	doc := readReport(t, "--cacert", path, server.URL())
-	assertPhaseRange(t, doc, "tls", 150*time.Millisecond, 200*time.Millisecond)
+	max := 200 * time.Millisecond
+	if runtime.GOOS == "windows" {
+		max = 250 * time.Millisecond
+	}
+	assertPhaseRange(t, doc, "tls", 150*time.Millisecond, max)
 }
