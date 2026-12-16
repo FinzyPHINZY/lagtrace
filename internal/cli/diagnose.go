@@ -244,8 +244,14 @@ func runDiagnose(cmd *cobra.Command, rawTarget, version string) error {
 		verbose, _ := cmd.Root().PersistentFlags().GetBool("verbose")
 		quiet, _ := cmd.Root().PersistentFlags().GetBool("quiet")
 		noColor, _ := cmd.Root().PersistentFlags().GetBool("no-color")
-		color, bars, width := terminalOptions(cmd.OutOrStdout(), noColor)
-		err = report.WriteHuman(&buffer, run, redactor, report.HumanOptions{Color: color, Bars: bars, Verbose: verbose, Quiet: quiet, Width: width})
+		path, _ := cmd.Root().PersistentFlags().GetString("output")
+		tty, width := terminalOptions(cmd.OutOrStdout())
+		mode := chooseMode(modeInput{TTY: tty, Term: os.Getenv("TERM"), NoColor: noColor, Quiet: quiet, Format: format, OutputPath: path, Width: width}, false)
+		if mode == modePlain {
+			err = report.WriteHuman(&buffer, run, redactor, report.HumanOptions{Color: tty && !noColor, Bars: tty && width >= 70, Verbose: verbose, Quiet: quiet, Width: width})
+		} else {
+			err = report.WriteStyled(&buffer, run, redactor, report.StyledOptions{Color: !noColor, Width: width, Verbose: verbose})
+		}
 	}
 	if err != nil {
 		return exitError{code: 3, message: "cannot render report"}
@@ -308,7 +314,7 @@ func sensitiveHeader(name string) bool {
 	return false
 }
 
-func terminalOptions(w io.Writer, noColor bool) (bool, bool, int) {
+func terminalOptions(w io.Writer) (bool, int) {
 	file, ok := w.(*os.File)
 	if !ok {
 		if wrapped, yes := w.(*outputWriter); yes {
@@ -316,13 +322,13 @@ func terminalOptions(w io.Writer, noColor bool) (bool, bool, int) {
 		}
 	}
 	if !ok || !term.IsTerminal(int(file.Fd())) {
-		return false, false, 0
+		return false, 0
 	}
 	width, _, err := term.GetSize(int(file.Fd()))
 	if err != nil {
 		width = 80
 	}
-	return !noColor, width >= 70, width
+	return true, width
 }
 
 func writeAtomic(path string, data []byte) error {
