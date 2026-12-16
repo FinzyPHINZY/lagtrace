@@ -25,6 +25,7 @@ import (
 	"github.com/FinzyPHINZY/lagtrace/internal/probe/tlsprobe"
 	"github.com/FinzyPHINZY/lagtrace/internal/report"
 	"github.com/FinzyPHINZY/lagtrace/internal/security"
+	"github.com/FinzyPHINZY/lagtrace/internal/ui"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -230,28 +231,38 @@ func runDiagnose(cmd *cobra.Command, rawTarget, version string) error {
 	spec.ClientCert = clientCert
 	ctx, cancel := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	run := engine.Run(ctx, spec)
-	run.Findings = diagnose.Evaluate(run, run.Target)
 	format, _ := cmd.Flags().GetString("format")
 	if format == "" {
 		format, _ = cmd.Root().PersistentFlags().GetString("format")
 	}
+	verbose, _ := cmd.Root().PersistentFlags().GetBool("verbose")
+	quiet, _ := cmd.Root().PersistentFlags().GetBool("quiet")
+	noColor, _ := cmd.Root().PersistentFlags().GetBool("no-color")
+	outputPath, _ := cmd.Root().PersistentFlags().GetString("output")
+	tty, width := terminalOptions(cmd.OutOrStdout())
+	mode := chooseMode(modeInput{TTY: tty, Term: os.Getenv("TERM"), NoColor: noColor, Quiet: quiet, Format: format, OutputPath: outputPath, Width: width}, true)
+	evaluate := func(run *observe.Run) { run.Findings = diagnose.Evaluate(run, run.Target) }
+	if mode == modeLive {
+		run, _, err := runLive(ctx, cancel, spec, cmd.OutOrStdout(), cmd.InOrStdin(), ui.Options{Color: !noColor, Width: width, Verbose: verbose}, redactor, evaluate)
+		if err != nil {
+			return exitError{code: 3, message: "cannot write report"}
+		}
+		if code := ExitCode(run); code != 0 {
+			return exitError{code: code}
+		}
+		return nil
+	}
+	run := engine.Run(ctx, spec)
+	evaluate(run)
 	var output []byte
 	var buffer strings.Builder
-	if format == "json" {
+	switch {
+	case format == "json":
 		err = report.WriteJSON(&buffer, run, redactor)
-	} else {
-		verbose, _ := cmd.Root().PersistentFlags().GetBool("verbose")
-		quiet, _ := cmd.Root().PersistentFlags().GetBool("quiet")
-		noColor, _ := cmd.Root().PersistentFlags().GetBool("no-color")
-		path, _ := cmd.Root().PersistentFlags().GetString("output")
-		tty, width := terminalOptions(cmd.OutOrStdout())
-		mode := chooseMode(modeInput{TTY: tty, Term: os.Getenv("TERM"), NoColor: noColor, Quiet: quiet, Format: format, OutputPath: path, Width: width}, false)
-		if mode == modePlain {
-			err = report.WriteHuman(&buffer, run, redactor, report.HumanOptions{Color: tty && !noColor, Bars: tty && width >= 70, Verbose: verbose, Quiet: quiet, Width: width})
-		} else {
-			err = report.WriteStyled(&buffer, run, redactor, report.StyledOptions{Color: !noColor, Width: width, Verbose: verbose})
-		}
+	case mode == modePlain:
+		err = report.WriteHuman(&buffer, run, redactor, report.HumanOptions{Color: tty && !noColor, Bars: tty && width >= 70, Verbose: verbose, Quiet: quiet, Width: width})
+	default:
+		err = report.WriteStyled(&buffer, run, redactor, report.StyledOptions{Color: !noColor, Width: width, Verbose: verbose})
 	}
 	if err != nil {
 		return exitError{code: 3, message: "cannot render report"}

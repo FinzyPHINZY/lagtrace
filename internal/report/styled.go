@@ -128,6 +128,11 @@ func RenderStyled(run *observe.Run, redactor *security.Redactor, o StyledOptions
 }
 
 func styledStatus(p palette, h *observe.Hop, status string) string {
+	if h != nil && h.HTTP != nil && h.HTTP.Status == 0 {
+		copyHop := *h
+		copyHop.HTTP = nil
+		h = &copyHop
+	}
 	text := headerResult(h, status)
 	if h == nil || h.HTTP == nil {
 		if h != nil && h.Error != nil && status == "failed" {

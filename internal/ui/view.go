@@ -45,7 +45,7 @@ func clean(v string) string { return security.EscapeTerminal(v) }
 
 func (m Model) View() string {
 	if m.done {
-		return m.final
+		return ""
 	}
 	var b strings.Builder
 	b.WriteString(clean(m.target) + "\n")

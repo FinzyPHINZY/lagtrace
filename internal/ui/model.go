@@ -74,6 +74,8 @@ func NewModel(target string, opts Options, render func(*observe.Run) (string, er
 
 func (m Model) Interrupted() bool { return m.interrupted }
 
+func (m Model) Final() string { return m.final }
+
 func (m Model) Init() tea.Cmd { return m.spin.Tick }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {

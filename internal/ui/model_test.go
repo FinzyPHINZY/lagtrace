@@ -162,8 +162,9 @@ func TestModelEscapesHostileStrings(t *testing.T) {
 func TestModelDoneRendersFinalFrame(t *testing.T) {
 	m := feed(newTestModel(Options{Width: 100}), baseEvents()...)
 	next, cmd := m.Update(DoneMsg{Run: &observe.Run{}})
-	if next.(Model).View() != "FINAL" || cmd == nil {
-		t.Fatalf("view %q", next.(Model).View())
+	done := next.(Model)
+	if done.View() != "" || done.Final() != "FINAL" || cmd == nil {
+		t.Fatalf("view %q final %q", done.View(), done.Final())
 	}
 	if _, ok := cmd().(tea.QuitMsg); !ok {
 		t.Fatal("not quit")

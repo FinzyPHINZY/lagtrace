@@ -208,3 +208,14 @@ func TestStyledNoEmptyStyleSequences(t *testing.T) {
 		t.Fatalf("%q", out)
 	}
 }
+
+func TestStyledHeaderIgnoresEmptyHTTPStatus(t *testing.T) {
+	run := testRun()
+	run.Status = "interrupted"
+	h := &run.Samples[0].Hops[0]
+	h.HTTP = &observe.HTTPInfo{}
+	out := styled(t, run, StyledOptions{Color: false, Width: 100})
+	if head := strings.SplitN(out, "\n", 2)[0]; !strings.Contains(head, "→ interrupted") {
+		t.Fatal(head)
+	}
+}
