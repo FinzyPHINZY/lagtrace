@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/FinzyPHINZY/lagtrace/actions/workflows/ci.yml/badge.svg)](https://github.com/FinzyPHINZY/lagtrace/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![Homebrew](https://img.shields.io/badge/Homebrew-available-FBB040?logo=homebrew&logoColor=white)](https://github.com/FinzyPHINZY/homebrew-tap)
+[![Scoop](https://img.shields.io/badge/Scoop-available-6080C0)](https://github.com/FinzyPHINZY/scoop-bucket)
 [![Linux](https://img.shields.io/badge/Linux-supported-2D2D2D?logo=linux&logoColor=white)](#linux)
 [![macOS](https://img.shields.io/badge/macOS-supported-000000?logo=apple&logoColor=white)](#macos)
 [![Windows](https://img.shields.io/badge/Windows-supported-0078D4?logo=windows&logoColor=white)](#windows)
