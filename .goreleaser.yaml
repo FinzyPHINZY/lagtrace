@@ -1,0 +1,91 @@
+version: 2
+project_name: lagtrace
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - id: portable
+    main: ./cmd/lagtrace
+    binary: lagtrace
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X github.com/FinzyPHINZY/lagtrace/internal/cli.Version={{ .Version }} -X github.com/FinzyPHINZY/lagtrace/internal/cli.Commit={{ .Commit }}
+  - id: darwin-native
+    main: ./cmd/lagtrace
+    binary: lagtrace
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin]
+    goarch: [amd64, arm64]
+    hooks:
+      post:
+        - cmd: cp prebuilt/lagtrace_darwin_{{ .Arch }} {{ .Path }}
+
+archives:
+  - ids: [portable, darwin-native]
+    name_template: lagtrace_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+sboms:
+  - artifacts: archive
+
+signs:
+  - cmd: cosign
+    signature: "${artifact}.sigstore.json"
+    args: [sign-blob, "--bundle=${signature}", "${artifact}", --yes]
+    artifacts: checksum
+
+brews:
+  - name: lagtrace
+    homepage: https://github.com/FinzyPHINZY/lagtrace
+    description: Find out where the time goes when an API is slow
+    repository:
+      owner: FinzyPHINZY
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    install: |
+      bin.install "lagtrace"
+    test: |
+      system "#{bin}/lagtrace", "version"
+
+scoops:
+  - name: lagtrace
+    homepage: https://github.com/FinzyPHINZY/lagtrace
+    description: Find out where the time goes when an API is slow
+    repository:
+      owner: FinzyPHINZY
+      name: scoop-bucket
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+
+nfpms:
+  - id: linux-packages
+    ids: [portable]
+    package_name: lagtrace
+    formats: [deb, rpm]
+    bindir: /usr/bin
+    maintainer: FinzyPHINZY
+    homepage: https://github.com/FinzyPHINZY/lagtrace
+    description: Find out where the time goes when an API is slow
+    license: Apache-2.0
+    contents:
+      - src: packaging/completions/lagtrace.bash
+        dst: /usr/share/bash-completion/completions/lagtrace
+      - src: packaging/completions/lagtrace.zsh
+        dst: /usr/share/zsh/site-functions/_lagtrace
+      - src: packaging/completions/lagtrace.fish
+        dst: /usr/share/fish/vendor_completions.d/lagtrace.fish

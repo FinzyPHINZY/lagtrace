@@ -11,11 +11,13 @@ import (
 )
 
 type DNSAnswer struct {
-	A, AAAA  []string
-	CNAME    string
-	Rcode    int
-	Delay    time.Duration
-	Truncate bool
+	A, AAAA   []string
+	CNAME     string
+	Rcode     int
+	Delay     time.Duration
+	DelayA    time.Duration
+	DelayAAAA time.Duration
+	Truncate  bool
 }
 
 type DNSServer struct{ addr string }
@@ -24,21 +26,17 @@ func (s *DNSServer) Addr() string { return s.addr }
 
 func NewDNSServer(t *testing.T, zone map[string]DNSAnswer) *DNSServer {
 	t.Helper()
-	tcp, err := net.Listen("tcp4", "127.0.0.1:0")
+	tcp, udp, err := listenDNSPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	addr := tcp.Addr().String()
-	udp, err := net.ListenPacket("udp4", addr)
-	if err != nil {
-		_ = tcp.Close()
-		t.Fatal(err)
-	}
 	records := make(map[string]DNSAnswer, len(zone))
 	for name, answer := range zone {
 		records[strings.ToLower(dns.Fqdn(name))] = answer
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
 	handler := dns.HandlerFunc(func(w dns.ResponseWriter, req *dns.Msg) {
 		resp := new(dns.Msg)
 		resp.SetReply(req)
@@ -51,7 +49,14 @@ func NewDNSServer(t *testing.T, zone map[string]DNSAnswer) *DNSServer {
 			if !ok {
 				resp.Rcode = dns.RcodeNameError
 			} else {
-				if !wait(ctx, answer.Delay) {
+				delay := answer.Delay
+				if q.Qtype == dns.TypeA && answer.DelayA > 0 {
+					delay = answer.DelayA
+				}
+				if q.Qtype == dns.TypeAAAA && answer.DelayAAAA > 0 {
+					delay = answer.DelayAAAA
+				}
+				if !wait(ctx, delay) {
 					return
 				}
 				resp.Rcode = answer.Rcode
@@ -111,4 +116,21 @@ func dnsRecords(q dns.Question, answer DNSAnswer) []dns.RR {
 		}
 	}
 	return result
+}
+
+func listenDNSPair() (net.Listener, net.PacketConn, error) {
+	var lastErr error
+	for range 10 {
+		tcp, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			return nil, nil, err
+		}
+		udp, err := net.ListenPacket("udp4", tcp.Addr().String())
+		if err == nil {
+			return tcp, udp, nil
+		}
+		_ = tcp.Close()
+		lastErr = err
+	}
+	return nil, nil, lastErr
 }

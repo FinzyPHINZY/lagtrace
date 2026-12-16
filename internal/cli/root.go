@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -34,6 +35,13 @@ func execute(cmd *cobra.Command) int {
 		return 3
 	}
 	if err != nil {
+		var coded exitError
+		if errors.As(err, &coded) {
+			if coded.message != "" {
+				fmt.Fprintf(cmd.ErrOrStderr(), "error: %s\n", coded.message)
+			}
+			return coded.code
+		}
 		fmt.Fprintf(cmd.ErrOrStderr(), "error: %v\n", err)
 		return 2
 	}
@@ -61,6 +69,7 @@ func (f writerFunc) Write(p []byte) (int, error) {
 
 // NewRootCmd constructs the lagtrace command tree.
 func NewRootCmd(version string, out, errOut io.Writer) *cobra.Command {
+	version = displayVersion(version, buildModuleVersion())
 	root := &cobra.Command{
 		Use:           "lagtrace",
 		Short:         "Find out where the time goes when an API is slow.",
@@ -112,6 +121,7 @@ func NewRootCmd(version string, out, errOut io.Writer) *cobra.Command {
 			return err
 		},
 	})
+	root.AddCommand(newDiagnoseCmd(version))
 
 	// Cobra captures its completion writer during initialization. Resolve the
 	// active writer when a completion script is generated.
@@ -129,6 +139,21 @@ func NewRootCmd(version string, out, errOut io.Writer) *cobra.Command {
 	}
 
 	return root
+}
+
+func buildModuleVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	return info.Main.Version
+}
+
+func displayVersion(linked, module string) string {
+	if linked != "dev" || module == "" || module == "(devel)" {
+		return linked
+	}
+	return strings.TrimPrefix(module, "v")
 }
 
 func showHelp(cmd *cobra.Command, _ []string) error {

@@ -1,0 +1,8 @@
+# Reference CoreDNS zone for the lab names. The local lab server supplies the
+# 400 ms response delay and serves these records directly without an image pull.
+lab:53 {
+    hosts {
+        127.0.0.1 slow.lab broken.lab
+        fallthrough
+    }
+}

@@ -1,0 +1,144 @@
+# lagtrace
+
+**Find out why an API is slow or failing, from your terminal, without guessing which part of the network is to blame.**
+
+[![CI](https://github.com/FinzyPHINZY/lagtrace/actions/workflows/ci.yml/badge.svg)](https://github.com/FinzyPHINZY/lagtrace/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+
+```text
+$ lagtrace diagnose https://api.example.com/orders
+```
+
+## The problem
+
+"The API is slow" is one of the most common and least precise bug reports in software. The delay could sit in any of half a dozen places: DNS resolution, the TCP connection, a corporate proxy, the TLS handshake, the server thinking, or the response body crawling over the wire. Each layer has its own tool (`dig`, `curl -w`, `openssl s_client`, `traceroute`), each with its own output format, and none of them tell you how their numbers relate.
+
+So engineers guess. They flush DNS caches, restart pods, blame the network team, or roll back a deploy, often before anyone has measured where the time actually went.
+
+## What lagtrace does
+
+One command runs a coordinated diagnostic against a URL and answers three questions:
+
+1. **Where did the time go?** Every phase (DNS, TCP connect, proxy CONNECT, TLS, request write, wait for first byte, body download) is measured on a single monotonic clock and shown as a waterfall.
+2. **What does that suggest?** Seventeen versioned finding rules turn the measurements into plain-language findings, such as "waiting for first byte dominates" or "IPv6 failed and the client fell back to IPv4".
+3. **How sure can we be?** Every finding cites the exact observations it is based on, states its confidence and limitations, and suggests a next command to run.
+
+That last point is the core design principle: **lagtrace separates observed facts from hypotheses.** Client-side timing can show that the server took 900 ms to send its first byte; it cannot prove the database was the cause, so lagtrace never claims that.
+
+Here is a real run against the local slow-server lab included in this repository:
+
+```text
+$ lagtrace diagnose --insecure https://127.0.0.1:18081/
+GET https://127.0.0.1:18081/ → 200 OK · HTTP/2.0 · 127.0.0.1:18081 (IPv4)
+!! TLS verification disabled (--insecure)
+
+  DNS lookup                —
+  TCP connect          204 µs
+  Proxy CONNECT             —
+  TLS handshake         16 ms  TLS 1.3 · h2 · cert valid 364 days
+  Request write         17 ms
+  Wait (first byte)   1203 ms
+  Body download         83 µs  2 bytes
+  ─────────────────────────
+  Total               1219 ms
+
+Findings
+  ● The --insecure option was enabled [warning · confidence: high]
+  ● Waiting for first byte dominates (99% of total) [warning · confidence: high]
+```
+
+The network was fine. The connection and handshake took milliseconds, and the server spent 1.2 seconds before responding. That is the difference between "investigate the application" and an afternoon spent changing DNS settings.
+
+## Real-world examples
+
+**A deploy makes checkout slow.** ✅ *Supported today.* Run `lagtrace diagnose` against the checkout endpoint. If DNS, TCP and TLS are unchanged but first-byte wait jumped from 80 ms to 900 ms, the regression is on the server or its upstream path, not the network. Use `--samples 10` to see whether it persists on warm connections.
+
+**An API works on a laptop but fails in a container.** ◐ *Partially supported.* Run the same command with `--format json` in both environments. The reports show the resolved addresses, IPv4/IPv6 attempts, proxy use and the exact phase that failed, so the difference between the two environments becomes visible. A built-in `compare` command is planned.
+
+**A custom domain breaks after a DNS or certificate change.** ◐ *Partially supported.* `diagnose` reports DNS answers, the certificate's SANs and expiry, and trust or hostname verification failures, all without turning verification off. Standalone `dns` and `tls` inspection commands are planned.
+
+**A team wants to catch latency regressions before release.** 🔜 *Planned.* Repeatable benchmarks against old and new staging builds that fail CI when latency budgets regress.
+
+**Customers report intermittent outages nobody can reproduce.** 🔜 *Planned.* Bounded continuous probes that keep failed samples locally and produce a redacted incident report to share.
+
+## Engineering highlights
+
+- **Accurate, honest timing.** One monotonic clock across all phases. A phase that did not happen is reported as unavailable, never as zero. Phase timings are checked against `curl` on local fixtures within stated tolerances.
+- **Happy Eyeballs dialing** (RFC 8305) with evidence for every connection attempt, so a broken IPv6 path shows up instead of silently costing 250 ms.
+- **Evidence-linked findings.** Each finding has a stable rule ID and version, severity, confidence, the observation IDs that support it, its limitations, and next steps. There are no opaque scores.
+- **Safe by default.** TLS verification is on unless explicitly disabled, and `--insecure` runs are visibly marked. Credentials in URLs, headers and error messages are redacted before output. Hostile server strings are escaped so they cannot inject terminal control sequences. Unsafe HTTP methods require `--allow-unsafe`.
+- **A stable machine contract.** `--format json` emits a versioned [JSON Schema](api/schema/v1.json) document with integer-nanosecond timings, suitable for scripts and CI.
+- **Tested like infrastructure.** Unit tests run against local DNS, TLS, HTTP/2 and proxy fixtures, with goroutine-leak, cancellation and resource checks. A Docker lab reproduces seven real failure modes. CI runs on Linux, macOS and Windows.
+- **Local-first.** A single static Go binary with no account, telemetry or hosted service, distributed through Homebrew, Scoop, `.deb`/`.rpm`, install scripts and `go install`.
+
+## Install
+
+Install channels below become available after the first tagged release. Until then, use `go build -o lagtrace ./cmd/lagtrace` from this repository.
+
+### Linux
+
+```sh
+brew install FinzyPHINZY/tap/lagtrace
+curl -fsSL https://raw.githubusercontent.com/FinzyPHINZY/lagtrace/main/install.sh | sh
+sudo apt install ./lagtrace_*.deb       # downloaded .deb
+sudo dnf install ./lagtrace_*.rpm       # downloaded .rpm
+```
+
+### macOS
+
+```sh
+brew install FinzyPHINZY/tap/lagtrace
+curl -fsSL https://raw.githubusercontent.com/FinzyPHINZY/lagtrace/main/install.sh | sh
+```
+
+### Windows
+
+```powershell
+scoop bucket add lagtrace https://github.com/FinzyPHINZY/scoop-bucket
+scoop install lagtrace
+irm https://raw.githubusercontent.com/FinzyPHINZY/lagtrace/main/install.ps1 | iex
+```
+
+### Any OS
+
+```sh
+go install github.com/FinzyPHINZY/lagtrace/cmd/lagtrace@latest
+```
+
+You can also download a release archive manually. Verify its SHA-256 digest against `checksums.txt`. A browser-downloaded macOS binary may need `xattr -d com.apple.quarantine lagtrace`. On Windows, use “More info → Run anyway” if SmartScreen warns about a browser-downloaded binary.
+
+## Usage
+
+```sh
+lagtrace diagnose https://api.example.com/orders
+lagtrace diagnose --samples 5 https://api.example.com/orders     # cold vs warm connections
+lagtrace diagnose --format json -o report.json https://example.com
+```
+
+Try every finding locally with the [diagnostic lab](examples/lab/README.md): slow first byte, slow DNS, slow TLS, an expiring certificate, a wrong hostname, a broken IPv6 address and a redirect chain.
+
+## Reading the waterfall
+
+Each phase is measured on one monotonic clock. A dash means that phase was unavailable or did not apply; it is never treated as zero. Phases may overlap, so their durations need not add to the total. The TCP row includes failed or staggered connection attempts. “Wait (first byte)” starts after the request is written and ends at the first response byte; it cannot identify the exact server-side cause. See [timing semantics](guide/timing.md) and [finding rules](guide/findings.md).
+
+## Flags
+
+`-X, --method` selects the method (`GET` by default). `-H, --header` repeats request headers; `-d, --data` and `--data-file` send a body and imply `POST` unless `-X` is set. Methods other than GET, HEAD and OPTIONS require `--allow-unsafe`. Use `$env:NAME` as a complete header value to read a secret from the environment.
+
+Timing and repetition: `--timeout` (30s), `--connect-timeout` (10s), `--tls-timeout` (10s), `--dns-timeout` (5s), `--ttfb-timeout` (none), `--samples` (1, max 50), `--interval` (0), `--retries` (0, max 5), `--max-redirects` (10), `--max-body` (100MB).
+
+Connection and TLS: `--ipv4`, `--ipv6`, `--resolver`, `--connect-to`, `--sni`, `--cacert`, `--cert`, `--key`, `--insecure`, `--http1.1`, `--http2`, `--proxy`, `--no-proxy`. Redirect and status policy: `--keep-auth-on-redirect`, `--expect-status`, `--redact-param` (repeatable).
+
+Global output flags: `--format human|json`, `-o, --output`, `-v, --verbose`, `-q, --quiet`, `--no-color`. `LAGTRACE_*` environment variables mirror them. `NO_COLOR` disables color. Run `lagtrace diagnose --help` for complete flag descriptions.
+
+## JSON and exit codes
+
+`lagtrace diagnose --format json <url>` writes one schema v1 document. It includes the method, per-sample hops, phase observations in integer nanoseconds, aggregates, and findings with evidence IDs. The [schema](api/schema/v1.json) is the machine contract; see the [field reference](guide/json-schema.md). `-o report.json` writes with mode `0600` on Unix.
+
+Exit codes: `0` success, `1` diagnostic failure or status expectation mismatch, `2` invalid input, `3` internal error, `130` interruption. A non-2xx HTTP status alone is evidence and does not cause exit 1. A partial report is emitted on diagnostic failure and interruption.
+
+## Roadmap
+
+The roadmap starts with standalone DNS and TLS inspection (1.1), comparison and self-check (1.2), then additional protocol commands and configuration (1.3). Benchmarking and monitoring follow in later phases; they are not part of release 1.0.
+
+See [local lab](examples/lab/README.md), [security policy](SECURITY.md), [contribution guide](CONTRIBUTING.md), and [changelog](CHANGELOG.md).

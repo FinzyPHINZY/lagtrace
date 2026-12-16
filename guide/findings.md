@@ -1,0 +1,25 @@
+# Finding rules v1
+
+Findings are evidence summaries, not root-cause claims. Each has a stable `rule_id`, version, severity, confidence, observation IDs in `evidence`, limitations and next commands. Rules evaluate measurements from this run only.
+
+| Rule ID | Trigger | Limitation and useful next step |
+|---|---|---|
+| `ttfb.dominant` | First-byte wait is at least 200 ms and at least 50% of hop total | Client timing cannot separate application, database or upstream proxy delay. Repeat samples and inspect server traces. |
+| `ttfb.persists_warm` | Warm-sample median first-byte wait is within 20% of the cold wait | A warm connection does not prove the server is responsible. Compare more samples. |
+| `setup.dominant` | DNS + TCP + TLS is at least 200 ms and at least 50% of hop total | Phases can overlap; compare warm samples before attributing cost. |
+| `dns.slow` | Measured DNS phase is at least 200 ms | The observation covers the resolver path used for this request, not global DNS propagation. Test an explicit resolver. |
+| `tls.slow_vs_rtt` | TLS is at least 100 ms and more than four times TCP connect | TCP connect is only a rough path comparison, not a measured RTT. Repeat and inspect the TLS endpoint. |
+| `body.dominant` | Body download is at least 50% of hop total | Throughput is measured from one response; compare body size and repeated requests. |
+| `body.truncated` | Response reached `--max-body` | Remaining body size and duration are unknown. Raise the cap if safe. |
+| `ip.family_fallback` | A failed attempt in one family preceded a successful attempt in the other | Local address selection may vary. Compare `--ipv4` and `--ipv6` runs. |
+| `ip.address_failed` | At least one address failed while another connected | Does not imply the whole service is down. Inspect the failed address and repeat. |
+| `redirect.overhead` | Followed redirect hops account for at least 25% of run time | This is client-observed overhead. Inspect redirect targets and caching. |
+| `tls.expiring` | Certificate expires in fewer than 14 days; error severity under 3 days | Only the peer certificate's validity period is assessed; revocation remains unknown. Renew and verify the deployed chain. |
+| `tls.verify_failed` | Trust or hostname verification failed with verification enabled | Shows the local trust context. Check SANs and CA configuration. |
+| `tls.insecure` | `--insecure` enabled on a TLS hop | Trust and hostname checks did not gate the request. Rerun with verification enabled. |
+| `conn.failed` | No TCP attempt connected | Distinguish refusal, timeout and unreachable evidence; inspect firewall and listener. |
+| `dns.failed` | DNS returned no usable address or failed | Check resolver path and response category before changing records. |
+| `http.status` | Final HTTP status is outside 2xx/3xx | A non-2xx status alone does not fail the run. Set `--expect-status` for an assertion. |
+| `proxy.in_path` | Request used a proxy | Client timings include the configured proxy path. Compare with a direct route if authorized. |
+
+For example, a 1.2 s first-byte wait in the [lab](../examples/lab/README.md) yields `ttfb.dominant` with evidence IDs for the `ttfb_wait` and `total` observations. It supports a delay after request write; it cannot identify a database query or a particular upstream service.

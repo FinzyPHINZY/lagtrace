@@ -1,4 +1,11 @@
 /dist
+/examples/lab/bin/
+/prebuilt/
+/packaging/completions/
 /lagtrace
 *.test
 coverage.out
+
+# Private planning notes (kept local, never published)
+/docs/
+/product.md

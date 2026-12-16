@@ -33,6 +33,18 @@ func TestVersionCommand(t *testing.T) {
 	}
 }
 
+func TestDisplayVersionFromGoInstall(t *testing.T) {
+	if got := displayVersion("dev", "v1.2.3"); got != "1.2.3" {
+		t.Fatalf("got %q", got)
+	}
+	if got := displayVersion("1.0.0", "v1.2.3"); got != "1.0.0" {
+		t.Fatalf("linked version overridden: %q", got)
+	}
+	if got := displayVersion("dev", "(devel)"); got != "dev" {
+		t.Fatalf("development version: %q", got)
+	}
+}
+
 func TestUnknownCompletionCommandExit2(t *testing.T) {
 	var out, errOut bytes.Buffer
 	cmd := NewRootCmd("1.2.3", &out, &errOut)

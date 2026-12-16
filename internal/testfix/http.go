@@ -44,6 +44,7 @@ type RecordedRequest struct {
 	Method, Path         string
 	Header               http.Header
 	Proto, ConnLocalAddr string
+	ContentLength        int64
 }
 
 type HTTPServer struct {
@@ -137,7 +138,7 @@ func (s *HTTPServer) serve(w http.ResponseWriter, r *http.Request, opts HTTPOpti
 	headers := r.Header.Clone()
 	headers.Set("Host", r.Host)
 	s.mu.Lock()
-	s.requests = append(s.requests, RecordedRequest{Method: r.Method, Path: r.URL.Path, Header: headers, Proto: r.Proto, ConnLocalAddr: conn.LocalAddr().String()})
+	s.requests = append(s.requests, RecordedRequest{Method: r.Method, Path: r.URL.Path, Header: headers, Proto: r.Proto, ConnLocalAddr: conn.LocalAddr().String(), ContentLength: r.ContentLength})
 	index := len(s.requests)
 	s.mu.Unlock()
 	if opts.ResetBeforeHeaders || index <= opts.ResetFirstN || slices.Contains(opts.ResetRequests, index) {

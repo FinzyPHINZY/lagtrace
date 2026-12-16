@@ -242,6 +242,7 @@ type Run struct {
 	StartedAt     time.Time           `json:"started_at"`
 	DurationNS    int64               `json:"duration_ns"`
 	Target        string              `json:"target"` // redacted
+	Method        string              `json:"method"`
 	Status        string              `json:"status"` // ok, failed, or interrupted
 	Insecure      bool                `json:"insecure"`
 	Vantage       Vantage             `json:"vantage"`
