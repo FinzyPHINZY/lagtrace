@@ -48,6 +48,8 @@ func TestLabScenarios(t *testing.T) {
 		t.Fatalf("start lab: %v\n%s", err, output)
 	}
 	t.Cleanup(func() { _ = compose("down").Run() })
+	caPath := filepath.Join(binDir, "ca.pem")
+	t.Cleanup(func() { _ = os.Remove(caPath) })
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		conn, err := net.DialTimeout("tcp", "127.0.0.1:18081", 100*time.Millisecond)
@@ -65,11 +67,11 @@ func TestLabScenarios(t *testing.T) {
 		args []string
 		rule string
 	}{
-		{"slow-ttfb", []string{"--insecure", "https://127.0.0.1:18081/"}, "ttfb.dominant"},
+		{"slow-ttfb", []string{"--cacert", caPath, "https://127.0.0.1:18081/"}, "ttfb.dominant"},
 		{"slow-dns", []string{"--resolver", "127.0.0.1:15353", "--ipv4", "http://slow.lab:18082/"}, "dns.slow"},
-		{"slow-tls", []string{"--insecure", "https://127.0.0.1:18083/"}, "tls.slow_vs_rtt"},
-		{"expiring-cert", []string{"--insecure", "https://127.0.0.1:18084/"}, "tls.expiring"},
-		{"wrong-host", []string{"https://127.0.0.1:18085/"}, "tls.verify_failed"},
+		{"slow-tls", []string{"--cacert", caPath, "https://127.0.0.1:18083/"}, "tls.slow_vs_rtt"},
+		{"expiring-cert", []string{"--cacert", caPath, "https://127.0.0.1:18084/"}, "tls.expiring"},
+		{"wrong-host", []string{"--cacert", caPath, "https://127.0.0.1:18085/"}, "tls.verify_failed"},
 		{"broken-ipv6", []string{"--resolver", "127.0.0.1:15353", "http://broken.lab:18086/"}, "ip.family_fallback"},
 		{"redirect-chain", []string{"http://127.0.0.1:18087/"}, "redirect.overhead"},
 	} {
@@ -83,6 +85,11 @@ func TestLabScenarios(t *testing.T) {
 			}
 			if err := json.Unmarshal(output, &doc); err != nil {
 				t.Fatalf("invalid JSON: %v\n%s", err, output)
+			}
+			for _, finding := range doc.Findings {
+				if finding.RuleID == "tls.insecure" {
+					t.Fatalf("unexpected tls.insecure finding\n%s", output)
+				}
 			}
 			for _, finding := range doc.Findings {
 				if finding.RuleID == tc.rule {

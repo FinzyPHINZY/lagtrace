@@ -9,3 +9,7 @@ services:
       - "127.0.0.1:18081-18088:18081-18088"
       - "127.0.0.1:15353:15353/udp"
       - "127.0.0.1:15353:15353/tcp"
+    environment:
+      LAB_CA_OUT: /out/ca.pem
+    volumes:
+      - ./bin:/out
