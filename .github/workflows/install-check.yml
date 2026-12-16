@@ -80,7 +80,7 @@ jobs:
           lagtrace diagnose http://127.0.0.1:18765/
 
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     env:
       TAG: ${{ github.event.release.tag_name || inputs.version }}
     steps:
@@ -161,7 +161,7 @@ jobs:
 
   report-failure:
     needs: [ubuntu, fedora, macos, windows]
-    if: ${{ always() && (needs.ubuntu.result == 'failure' || needs.fedora.result == 'failure' || needs.macos.result == 'failure' || needs.windows.result == 'failure') }}
+    if: ${{ always() && (needs.ubuntu.result != 'success' || needs.fedora.result != 'success' || needs.macos.result != 'success' || needs.windows.result != 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
