@@ -73,7 +73,7 @@ The network was fine. The connection and handshake took milliseconds, and the se
 
 ## Install
 
-Install channels below become available after the first tagged release. Until then, use `go build -o lagtrace ./cmd/lagtrace` from this repository.
+Install lagtrace using one of the channels below. For guided macOS and Windows installation with a local verification check, see [Manual install](guides/manual-install.md).
 
 ### Linux
 
