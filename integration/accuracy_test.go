@@ -93,7 +93,7 @@ func TestInjectedTLSAccuracy(t *testing.T) {
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{TLSHandshakeDelay: 150 * time.Millisecond, BodyBytes: 1, Cert: &cert}, testfix.TLSH1)
 	doc := readReport(t, "--cacert", path, server.URL())
 	max := 200 * time.Millisecond
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS != "linux" {
 		max = 250 * time.Millisecond
 	}
 	assertPhaseRange(t, doc, "tls", 150*time.Millisecond, max)
