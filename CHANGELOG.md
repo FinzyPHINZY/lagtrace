@@ -6,6 +6,25 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ### Added
 
+- Live waterfall in interactive terminals: each phase fills in as it happens, with a spinner and elapsed time, then settles into the final report. Ctrl+C cancels the run, prints the partial report and exits with code 130.
+- Styled final report for interactive terminals, with phase colors, a slowest-phase marker and a findings box. `NO_COLOR` and `--no-color` keep the layout without color.
+- Performance measurements in `guide/performance.md`.
+- Manual install guide in `guides/manual-install.md`.
+
+### Changed
+
+- Pipes, files (`-o`), `--quiet`, `TERM=dumb` and `--format json` keep the plain output unchanged.
+- The local lab signs its HTTPS certificates with one throwaway CA and writes it to `examples/lab/bin/ca.pem`, so lab scenarios run with `--cacert` instead of `--insecure`.
+
+## [1.0.0] - 2026-12-16
+
+### Added
+
 - `diagnose` with HTTP/1.1 and HTTP/2 timing, redirects, retries and repeated samples.
 - Evidence-linked findings, human waterfall and JSON report schema v1.
-- Local integration lab and installation pipeline preparation.
+- `version` and `completion` commands.
+- Local integration lab.
+- Installation through Homebrew, Scoop, `.deb` and `.rpm` packages, `install.sh`, `install.ps1`, `go install` and GitHub Releases archives with checksums, signatures and SBOMs.
+
+[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/FinzyPHINZY/lagtrace/releases/tag/v1.0.0
