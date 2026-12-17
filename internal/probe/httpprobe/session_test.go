@@ -125,7 +125,7 @@ func TestInterim1xx(t *testing.T) {
 	if e.Err != nil || e.Info.Status != 200 || e.Info.InterimResponses != 1 {
 		t.Fatalf("exchange=%#v", e)
 	}
-	if e.FirstByte == 0 || e.FirstByte-e.WriteEnd > int64(130*time.Millisecond) {
+	if !e.FirstByteSeen || e.FirstByte-e.WriteEnd > int64(130*time.Millisecond) {
 		t.Errorf("first byte after write = %s", time.Duration(e.FirstByte-e.WriteEnd))
 	}
 }

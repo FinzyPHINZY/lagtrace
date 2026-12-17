@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -90,11 +89,14 @@ func TestInjectedTLSAccuracy(t *testing.T) {
 	if err := os.WriteFile(path, ca.PEM(), 0600); err != nil {
 		t.Fatal(err)
 	}
+	baseline := testfix.NewHTTPServer(t, testfix.HTTPOptions{BodyBytes: 1, Cert: &cert}, testfix.TLSH1)
+	base := readReport(t, "--cacert", path, baseline.URL())
+	handshake := base.Samples[0].Hops[0].Phases["tls"].DurationNS
+	if handshake == nil {
+		t.Fatal("baseline TLS phase unavailable")
+	}
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{TLSHandshakeDelay: 150 * time.Millisecond, BodyBytes: 1, Cert: &cert}, testfix.TLSH1)
 	doc := readReport(t, "--cacert", path, server.URL())
-	max := 200 * time.Millisecond
-	if runtime.GOOS == "windows" {
-		max = 250 * time.Millisecond
-	}
+	max := 200*time.Millisecond + time.Duration(*handshake)
 	assertPhaseRange(t, doc, "tls", 150*time.Millisecond, max)
 }

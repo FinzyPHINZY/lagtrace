@@ -225,22 +225,22 @@ func runHTTP(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec R
 	hop.HTTP = &ex.Info
 	hop.Reused = hop.Reused || ex.Reused
 	hop.Error = ex.Err
-	if ex.WriteEnd > 0 {
+	if ex.WriteDone {
 		hop.Phases[observe.PhaseRequestWrite] = observe.Measured(ids.Next("obs"), observe.PhaseRequestWrite, ex.WriteStart, ex.WriteEnd)
 	}
-	if ex.FirstByte > 0 {
+	if ex.FirstByteSeen {
 		hop.Phases[observe.PhaseTTFBWait] = observe.Measured(ids.Next("obs"), observe.PhaseTTFBWait, ex.WriteEnd, ex.FirstByte)
 	}
-	if ex.BodyEnd > 0 {
+	if ex.BodyDone {
 		start := ex.FirstByte
-		if start == 0 {
+		if !ex.FirstByteSeen {
 			start = ex.WriteEnd
 		}
 		hop.Phases[observe.PhaseBodyDownload] = observe.Measured(ids.Next("obs"), observe.PhaseBodyDownload, start, ex.BodyEnd)
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		phase := observe.PhaseTTFBWait
-		if ex.FirstByte > 0 {
+		if ex.FirstByteSeen {
 			phase = observe.PhaseBodyDownload
 		}
 		ex.Err = &observe.ErrorInfo{Category: observe.ErrorTimeoutTotal, Phase: phase, Message: "overall timeout exceeded"}

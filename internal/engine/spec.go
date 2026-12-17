@@ -50,6 +50,7 @@ type RunSpec struct {
 	currentProxyInfo                                             *observe.ProxyInfo
 	reuseUnavailableReason                                       string
 	sampleIndex                                                  int
+	clock                                                        *observe.Clock
 	retryIndex                                                   int
 	emitted                                                      *phaseTracker
 }

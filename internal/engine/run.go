@@ -16,7 +16,10 @@ func Run(ctx context.Context, spec RunSpec) *observe.Run {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	clk := observe.NewClock()
+	clk := spec.clock
+	if clk == nil {
+		clk = observe.NewClock()
+	}
 	ids := &observe.IDGen{}
 	result := &observe.Run{SchemaVersion: "1", Tool: spec.Tool, ID: ids.Next("run"), StartedAt: clk.Start(), Target: "", Status: "ok", Insecure: spec.Insecure, Vantage: observe.Vantage{OS: runtime.GOOS, Arch: runtime.GOARCH}, Samples: []observe.Sample{}, Aggregates: map[observe.Phase]observe.Aggregate{}, Findings: []observe.Finding{}}
 	redactor := spec.Redactor

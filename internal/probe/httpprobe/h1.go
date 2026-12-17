@@ -77,12 +77,12 @@ func (s *h1Session) RoundTrip(ctx context.Context, req *http.Request, maxBody in
 	request := req.WithContext(httptrace.WithClientTrace(requestCtx, trace))
 	response, err := s.transport.RoundTrip(request)
 	stopTimer()
-	ex.WriteStart, ex.WriteEnd, ex.FirstByte, ex.Info.InterimResponses, ex.Reused = events.snapshot()
+	ex.Reused = events.copyTo(ex)
 	if err != nil {
 		if errors.Is(err, ErrConnectionGone) || !isTimeoutError(err) {
 			s.setDead()
 		}
-		ex.Err = exchangeError(err, timedOut.Load(), requestCtx, ttfbPhase(ex.WriteEnd))
+		ex.Err = exchangeError(err, timedOut.Load(), requestCtx, ttfbPhase(ex.WriteDone))
 		return ex
 	}
 	defer response.Body.Close()
@@ -96,6 +96,7 @@ func (s *h1Session) RoundTrip(ctx context.Context, req *http.Request, maxBody in
 		s.setDead()
 	}
 	ex.Info.ResponseBytes, ex.Info.Truncated, ex.BodyEnd, err = consumeBody(response, maxBody, s.clk)
+	ex.BodyDone = true
 	if err != nil {
 		ex.Err = exchangeError(err, false, requestCtx, observe.PhaseBodyDownload)
 		if !isTimeoutError(err) {
@@ -147,8 +148,8 @@ func exchangeError(err error, ttfbExpired bool, ctx context.Context, phase obser
 	}
 	return &observe.ErrorInfo{Category: category, Phase: phase, Message: message}
 }
-func ttfbPhase(writeEnd int64) observe.Phase {
-	if writeEnd == 0 {
+func ttfbPhase(writeDone bool) observe.Phase {
+	if !writeDone {
 		return observe.PhaseRequestWrite
 	}
 	return observe.PhaseTTFBWait
