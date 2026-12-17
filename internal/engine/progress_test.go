@@ -230,3 +230,21 @@ func TestProgressIncludesHTTPPhases(t *testing.T) {
 		t.Fatalf("no body_download start: %v", rec.kinds())
 	}
 }
+
+func TestFrozenClockKeepsHTTPPhases(t *testing.T) {
+	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{BodyBytes: 1}, testfix.PlainHTTP)
+	u, _ := url.Parse(server.URL())
+	spec := progressSpec(u, nil)
+	at := time.Now()
+	spec.clock = observe.NewClockWith(at, func() time.Time { return at })
+	run := runLocal(context.Background(), spec)
+	hop := run.Samples[0].Hops[0]
+	if run.Status != "ok" {
+		t.Fatalf("status %s error %#v", run.Status, hop.Error)
+	}
+	for _, p := range []observe.Phase{observe.PhaseRequestWrite, observe.PhaseTTFBWait, observe.PhaseBodyDownload} {
+		if hop.Phases[p].DurationNS == nil {
+			t.Errorf("%s unavailable: %q", p, hop.Phases[p].UnavailableReason)
+		}
+	}
+}

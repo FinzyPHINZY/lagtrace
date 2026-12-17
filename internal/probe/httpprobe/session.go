@@ -22,14 +22,15 @@ var ErrConnectionGone = errors.New("connection closed by server")
 const AllowedHeaders = "Server-Timing, Via, X-Cache, CF-Ray, Age, Content-Type, Content-Length, Server, Location, Alt-Svc, Content-Encoding"
 
 type Exchange struct {
-	Info       observe.HTTPInfo
-	Reused     bool
-	WriteStart int64
-	WriteEnd   int64
-	FirstByte  int64
-	BodyEnd    int64
-	Location   string
-	Err        *observe.ErrorInfo
+	Info                                             observe.HTTPInfo
+	Reused                                           bool
+	WriteStart                                       int64
+	WriteEnd                                         int64
+	FirstByte                                        int64
+	BodyEnd                                          int64
+	Location                                         string
+	WriteStarted, WriteDone, FirstByteSeen, BodyDone bool
+	Err                                              *observe.ErrorInfo
 }
 
 type Session interface {
@@ -56,18 +57,20 @@ func NewSession(clk *observe.Clock, conn net.Conn, alpn string, viaProxyAbsolute
 }
 
 type timingEvents struct {
-	mu         sync.Mutex
-	writeStart int64
-	writeEnd   int64
-	firstByte  int64
-	interim    int
-	reused     bool
+	mu                                 sync.Mutex
+	writeStart, writeEnd, firstByte    int64
+	wroteStart, wroteEnd, sawFirstByte bool
+	interim                            int
+	reused                             bool
 }
 
-func (e *timingEvents) snapshot() (int64, int64, int64, int, bool) {
+func (e *timingEvents) copyTo(ex *Exchange) (reused bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.writeStart, e.writeEnd, e.firstByte, e.interim, e.reused
+	ex.WriteStart, ex.WriteEnd, ex.FirstByte = e.writeStart, e.writeEnd, e.firstByte
+	ex.WriteStarted, ex.WriteDone, ex.FirstByteSeen = e.wroteStart, e.wroteEnd, e.sawFirstByte
+	ex.Info.InterimResponses = e.interim
+	return e.reused
 }
 
 func requestContext(ctx context.Context, req *http.Request) (context.Context, context.CancelFunc) {
@@ -100,9 +103,9 @@ func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, 
 	trace := &httptrace.ClientTrace{
 		GotConn: func(info httptrace.GotConnInfo) {
 			events.mu.Lock()
-			first := events.writeStart == 0
+			first := !events.wroteStart
 			if first {
-				events.writeStart = clk.Now()
+				events.writeStart, events.wroteStart = clk.Now(), true
 			}
 			at := events.writeStart
 			events.reused = info.Reused
@@ -113,8 +116,8 @@ func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, 
 		},
 		WroteRequest: func(info httptrace.WroteRequestInfo) {
 			events.mu.Lock()
-			first := events.writeEnd == 0
-			events.writeEnd = clk.Now()
+			first := !events.wroteEnd
+			events.writeEnd, events.wroteEnd = clk.Now(), true
 			at := events.writeEnd
 			events.mu.Unlock()
 			if first {
@@ -134,9 +137,9 @@ func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, 
 		GotFirstResponseByte: func() {
 			firstByteSeen.Store(true)
 			events.mu.Lock()
-			first := events.firstByte == 0
+			first := !events.sawFirstByte
 			if first {
-				events.firstByte = clk.Now()
+				events.firstByte, events.sawFirstByte = clk.Now(), true
 			}
 			at := events.firstByte
 			events.mu.Unlock()

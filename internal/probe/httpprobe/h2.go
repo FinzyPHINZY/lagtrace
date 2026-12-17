@@ -53,11 +53,9 @@ func (s *h2Session) RoundTrip(ctx context.Context, req *http.Request, maxBody in
 	ex.Reused = s.requests.Add(1) > 1
 	response, err := s.client.RoundTrip(request)
 	stopTimer()
-	writeStart, writeEnd, firstByte, interim, traceReused := events.snapshot()
-	ex.WriteStart, ex.WriteEnd, ex.FirstByte, ex.Info.InterimResponses = writeStart, writeEnd, firstByte, interim
-	ex.Reused = ex.Reused || traceReused
+	ex.Reused = events.copyTo(ex) || ex.Reused
 	if err != nil {
-		ex.Err = exchangeError(err, timedOut.Load(), requestCtx, ttfbPhase(ex.WriteEnd))
+		ex.Err = exchangeError(err, timedOut.Load(), requestCtx, ttfbPhase(ex.WriteDone))
 		return ex
 	}
 	defer response.Body.Close()
@@ -68,6 +66,7 @@ func (s *h2Session) RoundTrip(ctx context.Context, req *http.Request, maxBody in
 	ex.Info.Location = response.Header.Get("Location")
 	ex.Location = ex.Info.Location
 	ex.Info.ResponseBytes, ex.Info.Truncated, ex.BodyEnd, err = consumeBody(response, maxBody, s.clk)
+	ex.BodyDone = true
 	if err != nil {
 		ex.Err = exchangeError(err, false, requestCtx, observe.PhaseBodyDownload)
 	}

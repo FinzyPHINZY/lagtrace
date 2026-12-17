@@ -49,7 +49,7 @@ func hookedRoundTrip(t *testing.T, session Session, target string) (*Exchange, [
 func assertHookOrder(t *testing.T, e *Exchange, calls []hookCall) {
 	t.Helper()
 	var want []hookCall
-	if e.WriteStart != 0 {
+	if e.WriteStarted {
 		want = append(want, hookCall{observe.PhaseRequestWrite, true, e.WriteStart})
 	}
 	want = append(want, []hookCall{
@@ -98,7 +98,7 @@ func TestPhaseHookAbsentIsNoop(t *testing.T) {
 	session, url := newH1(t, server)
 	defer session.Close()
 	e := roundTrip(t, session, url, 1024, 0)
-	if e.Err != nil || e.WriteStart == 0 || e.WriteEnd == 0 || e.FirstByte == 0 {
+	if e.Err != nil || !e.WriteStarted || !e.WriteDone || !e.FirstByteSeen || !e.BodyDone {
 		t.Fatalf("exchange %#v", e)
 	}
 }
