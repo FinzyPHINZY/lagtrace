@@ -60,13 +60,9 @@ The network was fine. The connection and handshake took milliseconds, and the se
 
 **A deploy makes checkout slow.** ✅ *Supported today.* Run `lagtrace diagnose` against the checkout endpoint. If DNS, TCP and TLS are unchanged but first-byte wait jumped from 80 ms to 900 ms, the regression is on the server or its upstream path, not the network. Use `--samples 10` to see whether it persists on warm connections.
 
-**An API works on a laptop but fails in a container.** ◐ *Partially supported.* Run the same command with `--format json` in both environments. The reports show the resolved addresses, IPv4/IPv6 attempts, proxy use and the exact phase that failed, so the difference between the two environments becomes visible. A built-in `compare` command is planned.
+**An API works on a laptop but fails in a container.** ◐ *Partially supported.* Run the same command with `--format json` in both environments. The reports show the resolved addresses, IPv4/IPv6 attempts, proxy use and the exact phase that failed, so the difference between the two environments becomes visible.
 
-**A custom domain breaks after a DNS or certificate change.** ◐ *Partially supported.* `diagnose` reports DNS answers, the certificate's SANs and expiry, and trust or hostname verification failures, all without turning verification off. Standalone `dns` and `tls` inspection commands are planned.
-
-**A team wants to catch latency regressions before release.** 🔜 *Planned.* Repeatable benchmarks against old and new staging builds that fail CI when latency budgets regress.
-
-**Customers report intermittent outages nobody can reproduce.** 🔜 *Planned.* Bounded continuous probes that keep failed samples locally and produce a redacted incident report to share.
+**A custom domain breaks after a DNS or certificate change.** ◐ *Partially supported.* `diagnose` reports DNS answers, the certificate's SANs and expiry, and trust or hostname verification failures, all without turning verification off.
 
 ## Engineering highlights
 
@@ -76,6 +72,8 @@ The network was fine. The connection and handshake took milliseconds, and the se
 - **Safe by default.** TLS verification is on unless explicitly disabled, and `--insecure` runs are visibly marked. Credentials in URLs, headers and error messages are redacted before output. Hostile server strings are escaped so they cannot inject terminal control sequences. Unsafe HTTP methods require `--allow-unsafe`.
 - **A stable machine contract.** `--format json` emits a versioned [JSON Schema](api/schema/v1.json) document with integer-nanosecond timings, suitable for scripts and CI.
 - **Tested like infrastructure.** Unit tests run against local DNS, TLS, HTTP/2 and proxy fixtures, with goroutine-leak, cancellation and resource checks. A Docker lab reproduces seven real failure modes. CI runs on Linux, macOS and Windows.
+- **Live in the terminal, plain in scripts.** Interactive terminals watch the waterfall fill in phase by phase, then get a styled report. Pipes, files and JSON output stay plain and stable.
+- **Lightweight.** A `diagnose` run takes about 10 ms of process time and 10 MiB of memory on local targets ([measurements](guide/performance.md)).
 - **Local-first.** A single static Go binary with no account, telemetry or hosted service, distributed through Homebrew, Scoop, `.deb`/`.rpm`, install scripts and `go install`.
 
 ## Install
@@ -146,8 +144,6 @@ Global output flags: `--format human|json`, `-o, --output`, `-v, --verbose`, `-q
 
 Exit codes: `0` success, `1` diagnostic failure or status expectation mismatch, `2` invalid input, `3` internal error, `130` interruption. A non-2xx HTTP status alone is evidence and does not cause exit 1. A partial report is emitted on diagnostic failure and interruption.
 
-## Roadmap
-
-The roadmap starts with standalone DNS and TLS inspection (1.1), comparison and self-check (1.2), then additional protocol commands and configuration (1.3). Benchmarking and monitoring follow in later phases; they are not part of release 1.0.
+## More
 
 See [local lab](examples/lab/README.md), [security policy](SECURITY.md), [contribution guide](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
