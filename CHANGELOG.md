@@ -18,6 +18,10 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 - Pipes, files (`-o`), `--quiet`, `TERM=dumb` and `--format json` keep the plain output unchanged.
 - The local lab signs its HTTPS certificates with one throwaway CA and writes it to `examples/lab/bin/ca.pem`, so lab scenarios run with `--cacert` instead of `--insecure`.
 
+### Fixed
+
+- On Windows, very fast requests no longer report request write, first-byte wait or body download as not reached.
+
 ## [1.0.0] - 2026-12-16
 
 ### Added
