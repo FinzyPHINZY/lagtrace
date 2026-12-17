@@ -4,6 +4,8 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-17
+
 ### Added
 
 - Live waterfall in interactive terminals: each phase fills in as it happens, with a spinner and elapsed time, then settles into the final report. Ctrl+C cancels the run, prints the partial report and exits with code 130.
@@ -26,5 +28,6 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 - Local integration lab.
 - Installation through Homebrew, Scoop, `.deb` and `.rpm` packages, `install.sh`, `install.ps1`, `go install` and GitHub Releases archives with checksums, signatures and SBOMs.
 
-[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/FinzyPHINZY/lagtrace/releases/tag/v1.0.0
