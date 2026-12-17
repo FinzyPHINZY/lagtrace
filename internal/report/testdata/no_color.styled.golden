@@ -1,0 +1,17 @@
+GET https://example.test/path → 200 OK · HTTP/2.0 · 192.0.2.10:443 (IPv4)
+
+  DNS lookup             5 ms  ███                                system resolver
+  TCP connect            5 ms    ███
+  Proxy CONNECT             —
+  TLS handshake          5 ms      ███                            TLS 1.3 · h2 · cert valid 20 days
+  Request write          5 ms        ███
+  Wait (first byte)     50 ms          ███████████████████████    ◀ slowest
+  Body download          5 ms                                ███  42 bytes
+  ──────────────────────────
+  Total                 75 ms
+
+╭ Findings ──────────────────────────────────────────────────────────────────────────────────────╮
+│ ▲ warning  Waiting for first byte dominates (69% of total)  · high                             │
+│   The server took 50 ms after the request was sent.                                            │
+│   Next: lagtrace diagnose --samples 5 https://example.test/path                                │
+╰────────────────────────────────────────────────────────────────────────────────────────────────╯

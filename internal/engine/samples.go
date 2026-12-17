@@ -43,7 +43,9 @@ sampleLoop:
 			}
 		}
 		previousStart = clk.Now()
+		spec.emit(observe.ProgressEvent{Kind: observe.ProgressSampleStarted, Sample: index, Samples: spec.Samples, AtNS: previousStart})
 		sample, next := runSample(ctx, clk, ids, spec, index, reusable)
+		spec.emit(observe.ProgressEvent{Kind: observe.ProgressSampleFinished, Sample: index, Samples: spec.Samples, AtNS: clk.Now()})
 		result.Samples = append(result.Samples, sample)
 		reusable = next
 		if ctx.Err() != nil {
@@ -98,6 +100,11 @@ func runSample(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec
 				hopStart = 0
 			}
 			hopSpec.hopStartNS = &hopStart
+			hopSpec.sampleIndex = index
+			hopSpec.retryIndex = retry
+			if spec.Progress != nil {
+				hopSpec.emitted = &phaseTracker{done: map[observe.Phase]bool{}, started: map[observe.Phase]int64{}}
+			}
 			hop, nextSession := runHop(ctx, clk, ids, hopSpec, u, reusable.session)
 			controlLocation = ""
 			if hop.HTTP != nil {
@@ -112,6 +119,7 @@ func runSample(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec
 				hop.RetryReason = string(priorErr.Category)
 			}
 			sanitizeHop(&hop, u, spec.Redactor)
+			hopSpec.finishHop(&hop, clk.Now())
 			hops = append(hops, hop)
 			reusable.session = nextSession
 			if nextSession != nil && nextSession.Alive() {

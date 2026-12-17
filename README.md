@@ -2,6 +2,8 @@
 
 **Find out why an API is slow or failing, from your terminal, without guessing which part of the network is to blame.**
 
+![lagtrace diagnosing a slow API](assets/demo.gif)
+
 [![CI](https://github.com/FinzyPHINZY/lagtrace/actions/workflows/ci.yml/badge.svg)](https://github.com/FinzyPHINZY/lagtrace/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Homebrew](https://img.shields.io/badge/Homebrew-available-FBB040?logo=homebrew&logoColor=white)](https://github.com/FinzyPHINZY/homebrew-tap)
@@ -119,6 +121,8 @@ lagtrace diagnose https://api.example.com/orders
 lagtrace diagnose --samples 5 https://api.example.com/orders     # cold vs warm connections
 lagtrace diagnose --format json -o report.json https://example.com
 ```
+
+In an interactive terminal the waterfall fills in live as each phase completes, then settles into the final report. Pipes, files, `--quiet`, `TERM=dumb` and `--format json` get plain, script-friendly output; `NO_COLOR` keeps the live view without color.
 
 Try every finding locally with the [diagnostic lab](examples/lab/README.md): slow first byte, slow DNS, slow TLS, an expiring certificate, a wrong hostname, a broken IPv6 address and a redirect chain.
 

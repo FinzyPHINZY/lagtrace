@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/pem"
 	"fmt"
 	"log"
 	"math/big"
@@ -24,6 +25,13 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	ca, err := newLabCA()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := ca.writePEM(os.Getenv("LAB_CA_OUT")); err != nil {
+		log.Fatal(err)
+	}
 	for _, service := range []struct {
 		port      int
 		handler   http.Handler
@@ -55,7 +63,7 @@ func main() {
 			w.Write([]byte("ok"))
 		}), false, 0, false, 0, false},
 	} {
-		startHTTP(ctx, service.port, service.handler, service.tlsMode, service.certDays, service.wrongHost, service.tlsDelay, service.h2)
+		startHTTP(ctx, ca, service.port, service.handler, service.tlsMode, service.certDays, service.wrongHost, service.tlsDelay, service.h2)
 	}
 	startDNS(ctx)
 	<-ctx.Done()
@@ -78,14 +86,14 @@ func delayed(d time.Duration) http.Handler {
 	})
 }
 
-func startHTTP(ctx context.Context, port int, handler http.Handler, useTLS bool, days int, wrongHost bool, handshakeDelay time.Duration, h2 bool) {
+func startHTTP(ctx context.Context, ca *labCA, port int, handler http.Handler, useTLS bool, days int, wrongHost bool, handshakeDelay time.Duration, h2 bool) {
 	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
 		log.Fatal(err)
 	}
 	server := &http.Server{Handler: handler}
 	if useTLS {
-		cert, err := selfSigned(days, wrongHost)
+		cert, err := ca.issue(days, wrongHost)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -116,12 +124,51 @@ func startHTTP(ctx context.Context, port int, handler http.Handler, useTLS bool,
 	}()
 }
 
-func selfSigned(days int, wrongHost bool) (tls.Certificate, error) {
+type labCA struct {
+	cert *x509.Certificate
+	key  *ecdsa.PrivateKey
+	der  []byte
+}
+
+func newLabCA() (*labCA, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	serial, err := randomSerial()
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	template := &x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: "lagtrace lab CA"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(365 * 24 * time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		return nil, err
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil, err
+	}
+	return &labCA{cert: cert, key: key, der: der}, nil
+}
+
+func (ca *labCA) writePEM(path string) error {
+	if path == "" {
+		return nil
+	}
+	return os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.der}), 0644)
+}
+
+func randomSerial() (*big.Int, error) {
+	return rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+}
+
+func (ca *labCA) issue(days int, wrongHost bool) (tls.Certificate, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return tls.Certificate{}, err
 	}
-	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+	serial, err := randomSerial()
 	if err != nil {
 		return tls.Certificate{}, err
 	}
@@ -134,11 +181,11 @@ func selfSigned(days int, wrongHost bool) (tls.Certificate, error) {
 	if !wrongHost {
 		template.IPAddresses = []net.IP{net.ParseIP("127.0.0.1")}
 	}
-	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	der, err := x509.CreateCertificate(rand.Reader, template, ca.cert, &key.PublicKey, ca.key)
 	if err != nil {
 		return tls.Certificate{}, err
 	}
-	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, nil
+	return tls.Certificate{Certificate: [][]byte{der, ca.der}, PrivateKey: key}, nil
 }
 
 func startDNS(ctx context.Context) {

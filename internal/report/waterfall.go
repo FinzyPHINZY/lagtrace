@@ -7,14 +7,19 @@ import (
 	"github.com/FinzyPHINZY/lagtrace/internal/observe"
 )
 
-// waterfall places a measured phase on the run's elapsed-time axis. The
-// phase's own offset is retained so overlapping phases occupy the same cells.
 func waterfall(obs, total *observe.Observation, width int) string {
-	if obs == nil || total == nil || obs.StartNS == nil || obs.DurationNS == nil || total.StartNS == nil || total.DurationNS == nil || *total.DurationNS <= 0 || width < 1 {
+	if obs == nil || total == nil || obs.StartNS == nil || obs.DurationNS == nil || total.StartNS == nil || total.DurationNS == nil {
 		return ""
 	}
-	start := float64(*obs.StartNS-*total.StartNS) / float64(*total.DurationNS)
-	end := float64(*obs.StartNS+*obs.DurationNS-*total.StartNS) / float64(*total.DurationNS)
+	return Bar(*obs.StartNS, *obs.DurationNS, *total.StartNS, *total.DurationNS, width)
+}
+
+func Bar(startNS, durationNS, axisStartNS, axisDurationNS int64, width int) string {
+	if axisDurationNS <= 0 || width < 1 {
+		return ""
+	}
+	start := float64(startNS-axisStartNS) / float64(axisDurationNS)
+	end := float64(startNS+durationNS-axisStartNS) / float64(axisDurationNS)
 	left := int(math.Floor(start * float64(width)))
 	right := int(math.Ceil(end * float64(width)))
 	if left < 0 {

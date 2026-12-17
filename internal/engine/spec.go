@@ -43,11 +43,15 @@ type RunSpec struct {
 	ExpectStatus                                                 StatusMatcher
 	Redactor                                                     *security.Redactor
 	Tool                                                         observe.ToolInfo
+	Progress                                                     func(observe.ProgressEvent)
 	resolveDNS                                                   func(context.Context, *observe.Clock, *observe.IDGen, string, dnsprobe.Options) (*observe.DNSResult, *observe.ErrorInfo)
 	hopStartNS                                                   *int64
 	currentConnectionID                                          string
 	currentProxyInfo                                             *observe.ProxyInfo
 	reuseUnavailableReason                                       string
+	sampleIndex                                                  int
+	retryIndex                                                   int
+	emitted                                                      *phaseTracker
 }
 
 type StatusMatcher interface {

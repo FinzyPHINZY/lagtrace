@@ -97,6 +97,8 @@ func WriteHuman(w io.Writer, run *observe.Run, redactor *security.Redactor, o Hu
 
 func clean(s string) string { return security.EscapeTerminal(s) }
 
+func PhaseLabel(p observe.Phase) string { return phaseLabels[p] }
+
 func lastHop(run *observe.Run) *observe.Hop {
 	for si := len(run.Samples) - 1; si >= 0; si-- {
 		hops := run.Samples[si].Hops
@@ -174,7 +176,9 @@ func writePhases(b *bytes.Buffer, h *observe.Hop, o HumanOptions) {
 	fmt.Fprintf(b, "  %-18s %8s\n", "Total", total)
 }
 
-func formatDuration(ns int64) string {
+func formatDuration(ns int64) string { return FormatDuration(ns) }
+
+func FormatDuration(ns int64) string {
 	if ns < 1_000_000 {
 		return fmt.Sprintf("%d µs", int64(math.Round(float64(ns)/1_000)))
 	}
