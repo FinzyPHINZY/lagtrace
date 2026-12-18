@@ -3,6 +3,8 @@ package inspect
 import (
 	"context"
 	"errors"
+	"net"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -55,6 +57,7 @@ func TestDNSConfiguredServers(t *testing.T) {
 	server := testfix.NewDNSServer(t, map[string]testfix.DNSAnswer{"www.test": {A: []string{"192.0.2.1"}}})
 	spec := DNSSpec{Target: "www.test", Name: "www.test", Types: []string{"A"}, Timeout: 2 * time.Second}
 	spec.Configured = func() ([]string, error) { return []string{server.Addr()}, nil }
+	spec.SystemLookup = systemAnswer("192.0.2.1")
 	if r := DNS(context.Background(), spec); r.Status != "ok" || r.Source != "configured" || r.Servers[0].Address != server.Addr() {
 		t.Fatalf("%+v", r)
 	}
@@ -78,5 +81,83 @@ func TestDNSTimeoutAndInterrupt(t *testing.T) {
 	r := DNS(ctx, spec)
 	if r.Status != "interrupted" || r.Lookups[0].Outcome != "answered" || r.Lookups[1].Outcome != "cancelled" || r.Error == nil || r.Error.Category != observe.ErrorCancelled {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func systemAnswer(addresses ...string) func(context.Context, string, string) ([]netip.Addr, error) {
+	return func(context.Context, string, string) ([]netip.Addr, error) {
+		var result []netip.Addr
+		for _, a := range addresses {
+			result = append(result, netip.MustParseAddr(a))
+		}
+		return result, nil
+	}
+}
+
+func TestDNSCompare(t *testing.T) {
+	good := testfix.NewDNSServer(t, map[string]testfix.DNSAnswer{"www.test": {A: []string{"192.0.2.1"}}})
+	other := testfix.NewDNSServer(t, map[string]testfix.DNSAnswer{"www.test": {A: []string{"192.0.2.2"}}})
+	empty := testfix.NewDNSServer(t, nil)
+	for _, tc := range []struct {
+		name     string
+		types    []string
+		servers  []string
+		status   string
+		outcomes string
+	}{
+		{"www.test", []string{"A", "AAAA"}, []string{good.Addr(), other.Addr()}, "ok", "answered,answered,no_records,no_records"},
+		{"www.test", []string{"A"}, []string{good.Addr(), empty.Addr()}, "failed", "answered,nxdomain"},
+		{"www.test", []string{"MX"}, []string{good.Addr(), other.Addr()}, "failed", "no_records,no_records"},
+	} {
+		called := false
+		r := DNS(context.Background(), DNSSpec{Target: tc.name, Name: tc.name, Types: tc.types, Compare: tc.servers, Timeout: 2 * time.Second, SystemLookup: func(context.Context, string, string) ([]netip.Addr, error) { called = true; return nil, nil }})
+		var outcomes []string
+		for i, l := range r.Lookups {
+			outcomes = append(outcomes, l.Outcome)
+			if l.Server != tc.servers[i%2] || l.Type != tc.types[i/2] {
+				t.Errorf("lookup %d is %s from %s", i, l.Type, l.Server)
+			}
+		}
+		if r.Status != tc.status || (r.Error == nil) != (tc.status == "ok") || strings.Join(outcomes, ",") != tc.outcomes || r.Source != "compared" || len(r.Servers) != 2 || r.SystemLookup != nil || called {
+			t.Errorf("%v: status %s outcomes %v %+v", tc.types, r.Status, outcomes, r)
+		}
+	}
+}
+
+func TestDNSSystemLookup(t *testing.T) {
+	server := testfix.NewDNSServer(t, map[string]testfix.DNSAnswer{"www.test": {A: []string{"192.0.2.1"}, Records: nil}})
+	base := DNSSpec{Target: "www.test", Name: "www.test", Types: []string{"A", "AAAA"}, Timeout: 500 * time.Millisecond, Configured: func() ([]string, error) { return []string{server.Addr()}, nil }}
+	for _, tc := range []struct {
+		name, outcome string
+		addresses     int
+		lookup        func(context.Context, string, string) ([]netip.Addr, error)
+	}{
+		{"found", "answered", 2, systemAnswer("::ffff:192.0.2.1", "2001:db8::1", "192.0.2.1")},
+		{"not found", "not_found", 0, func(context.Context, string, string) ([]netip.Addr, error) {
+			return nil, &net.DNSError{Err: "no such host", IsNotFound: true}
+		}},
+		{"error", "failed", 0, func(context.Context, string, string) ([]netip.Addr, error) { return nil, errors.New("boom") }},
+		{"slow", "no_response", 0, func(ctx context.Context, _, _ string) ([]netip.Addr, error) { <-ctx.Done(); return nil, ctx.Err() }},
+	} {
+		spec := base
+		spec.SystemLookup = tc.lookup
+		r := DNS(context.Background(), spec)
+		s := r.SystemLookup
+		if r.Status != "ok" || s == nil || s.Outcome != tc.outcome || len(s.Addresses) != tc.addresses || s.ID == "" || s.Addresses == nil || (s.Error == nil) != (tc.outcome == "answered") {
+			t.Errorf("%s: status %s lookup %+v", tc.name, r.Status, s)
+		}
+	}
+	for want, types := range map[string][]string{"ip": {"A", "AAAA"}, "ip4": {"A", "MX"}, "ip6": {"AAAA"}, "": {"MX", "TXT"}} {
+		spec, got := base, ""
+		spec.Types = types
+		spec.SystemLookup = func(_ context.Context, network, name string) ([]netip.Addr, error) { got = network; return nil, nil }
+		if r := DNS(context.Background(), spec); got != want || (r.SystemLookup == nil) != (want == "") {
+			t.Errorf("%v asked for %q, want %q", types, got, want)
+		}
+	}
+	spec := base
+	spec.Resolver = server.Addr()
+	if r := DNS(context.Background(), spec); r.SystemLookup != nil {
+		t.Error("the system lookup ran with --resolver")
 	}
 }

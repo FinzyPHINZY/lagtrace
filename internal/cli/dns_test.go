@@ -90,9 +90,25 @@ func TestDNSCommand(t *testing.T) {
 }
 
 func TestDNSCommandInvalidInput(t *testing.T) {
-	for _, args := range [][]string{{}, {"a.test", "b.test"}, {"--type", "BOGUS", "a.test"}, {"--type", "", "a.test"}, {"--type", "ANY", "a.test"}, {"--reverse", "--type", "A", "192.0.2.1"}, {"192.0.2.1"}, {"--reverse", "a.test"}, {"--timeout", "0s", "a.test"}, {"--resolver", "1.1.1.1:0", "a.test"}, {"--resolver", "", "a.test"}, {"--format", "xml", "a.test"}} {
+	for _, args := range [][]string{{}, {"a.test", "b.test"}, {"--type", "BOGUS", "a.test"}, {"--type", "", "a.test"}, {"--type", "ANY", "a.test"}, {"--reverse", "--type", "A", "192.0.2.1"}, {"192.0.2.1"}, {"--reverse", "a.test"}, {"--timeout", "0s", "a.test"}, {"--resolver", "1.1.1.1:0", "a.test"}, {"--resolver", "", "a.test"}, {"--format", "xml", "a.test"}, {"--compare-resolvers", "1.1.1.1", "a.test"}, {"--compare-resolvers", "1.1.1.1,1.1.1.1:53", "a.test"}, {"--compare-resolvers", "1.1.1.1,2.2.2.2,3.3.3.3,4.4.4.4,5.5.5.5,6.6.6.6", "a.test"}, {"--compare-resolvers", "1.1.1.1,bad server", "a.test"}, {"--compare-resolvers", "", "a.test"}, {"--compare-resolvers", "1.1.1.1,8.8.8.8", "--resolver", "9.9.9.9", "a.test"}} {
 		if code, out, stderr := dnsTest(t, args...); code != 2 || stderr == "" || out != "" {
 			t.Errorf("args %v: code %d stderr %q output %q", args, code, stderr, out)
+		}
+	}
+}
+
+func TestDNSCommandCompares(t *testing.T) {
+	one := testfix.NewDNSServer(t, map[string]testfix.DNSAnswer{"www.example.test": {A: []string{"192.0.2.1"}}})
+	two := testfix.NewDNSServer(t, map[string]testfix.DNSAnswer{"www.example.test": {A: []string{"192.0.2.2"}}})
+	empty := testfix.NewDNSServer(t, nil)
+	for _, tc := range []struct {
+		servers string
+		code    int
+		want    string
+	}{{one.Addr() + "," + two.Addr(), 0, "different A records"}, {one.Addr() + "," + empty.Addr(), 1, "different results for A"}} {
+		code, out, stderr := dnsTest(t, "--type", "A", "--compare-resolvers", tc.servers, "www.example.test")
+		if code != tc.code || stderr != "" || !strings.Contains(out, tc.want) || !strings.Contains(out, "compared "+one.Addr()) {
+			t.Errorf("code %d stderr %q\n%s", code, stderr, out)
 		}
 	}
 }

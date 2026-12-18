@@ -1,0 +1,14 @@
+www.example.test · asked 127.0.0.53 (system DNS server, local cache or forwarder)
+
+  CNAME  www.example.test → example.test   TTL 5m
+  A      203.0.113.7                       TTL 5m            12 ms
+         203.0.113.8                       TTL 1h 1m 40s
+  AAAA   no records                                          14 ms
+
+  System lookup 127.0.0.1   400 µs
+
+Findings
+  ● The system lookup and the DNS server returned different addresses [warning · confidence: medium]
+    Check the hosts file.
+    Limits: One lookup each.
+    Next: lagtrace dns www.example.test

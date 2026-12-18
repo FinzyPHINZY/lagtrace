@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"encoding/json"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -76,6 +77,26 @@ func unconfiguredDNSReport() *observe.DNSReport {
 	return r
 }
 
+func comparedDNSReport() *observe.DNSReport {
+	r := testDNSReport()
+	const one, two = "1.1.1.1:53", "[2001:4860:4860::8888]:53"
+	r.Source, r.Status, r.Servers = "compared", "failed", []observe.DNSServer{{Address: one}, {Address: two}}
+	first := r.Lookups[0]
+	first.Server, first.Queries[0].Server = one, one
+	q := dnsMessage("dns_2", "www.example.test", "A", two, "NXDOMAIN", 19)
+	q.Error = &observe.ErrorInfo{Category: observe.ErrorDNSNXDomain, Phase: observe.PhaseDNS, Message: "DNS response: NXDOMAIN"}
+	r.Error = q.Error
+	r.Lookups = []observe.DNSLookup{first, {Type: "A", Server: two, Outcome: "nxdomain", CNAMEChain: []observe.DNSRecord{}, Records: []observe.DNSRecord{}, Queries: []observe.DNSMessage{q}, Error: q.Error}}
+	return r
+}
+
+func systemDiffersDNSReport() *observe.DNSReport {
+	r := testDNSReport()
+	r.SystemLookup = &observe.SystemLookup{ID: "sys_1", DurationNS: 400_000, Outcome: "answered", Addresses: []netip.Addr{netip.MustParseAddr("127.0.0.1")}}
+	r.Findings = []observe.Finding{{ID: "fnd_1", RuleID: "dns.system_differs", RuleVersion: 1, Severity: "warning", Confidence: "medium", Summary: "The system lookup and the DNS server returned different addresses", Explanation: "Check the hosts file.", Evidence: []string{"dns_1", "sys_1"}, Limitations: []string{"One lookup each."}, Next: []string{"lagtrace dns www.example.test"}}}
+	return r
+}
+
 func renderDNS(t *testing.T, r *observe.DNSReport, style string, width int) string {
 	t.Helper()
 	var b bytes.Buffer
@@ -98,6 +119,7 @@ func TestDNSGoldens(t *testing.T) {
 	}{
 		"answered.human": {testDNSReport(), "human"}, "answered.styled": {testDNSReport(), "styled"}, "verbose.human": {testDNSReport(), "verbose"},
 		"failover.human": {failoverDNSReport(), "human"}, "failover.styled": {failoverDNSReport(), "styled"}, "quiet.human": {failoverDNSReport(), "quiet"},
+		"compared.human": {comparedDNSReport(), "human"}, "compared.styled": {comparedDNSReport(), "styled"}, "system.human": {systemDiffersDNSReport(), "human"},
 		"missing.human": {missingDNSReport(), "human"}, "unconfigured.human": {unconfiguredDNSReport(), "human"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -129,6 +151,8 @@ func TestDNSHumanContent(t *testing.T) {
 		"answered":     {testDNSReport(), "human", []string{"www.example.test · asked 127.0.0.53 (system DNS server, local cache or forwarder)", "www.example.test → example.test", "203.0.113.7", "TTL 5m", "TTL 1h 1m 40s", "no records", "12 ms"}, "SOA"},
 		"verbose":      {testDNSReport(), "verbose", []string{"SOA", "recursion available", "over UDP"}, "\x1b"},
 		"failover":     {failoverDNSReport(), "human", []string{"asked 10.0.0.1, then 10.0.0.2:5353 (system DNS servers)", "no response", "over TCP"}, "\x1b"},
+		"compared":     {comparedDNSReport(), "human", []string{"www.example.test · compared 1.1.1.1 and 2001:4860:4860::8888", "A      1.1.1.1                203.0.113.7", "2001:4860:4860::8888   name does not exist (NXDOMAIN)"}, "asked"},
+		"system":       {systemDiffersDNSReport(), "human", []string{"System lookup", "127.0.0.1"}, "\x1b"},
 		"missing":      {missingDNSReport(), "human", []string{"gone · asked 2001:db8::53 (chosen with --resolver)", "name does not exist (NXDOMAIN)", "Note: This name has no dot."}, "Error:"},
 		"unconfigured": {unconfiguredDNSReport(), "human", []string{"Error: no DNS server is configured on this computer; choose one with --resolver"}, "asked"},
 	} {
@@ -141,6 +165,14 @@ func TestDNSHumanContent(t *testing.T) {
 		if strings.Contains(got, tc.not) {
 			t.Errorf("%s: unexpected %q in\n%s", name, tc.not, got)
 		}
+	}
+	agrees := systemDiffersDNSReport()
+	agrees.Findings = nil
+	if got := renderDNS(t, agrees, "human", 90); strings.Contains(got, "System lookup") {
+		t.Errorf("an agreeing system lookup is shown without --verbose:\n%s", got)
+	}
+	if got := renderDNS(t, agrees, "verbose", 90); !strings.Contains(got, "System lookup") {
+		t.Errorf("--verbose hides the system lookup:\n%s", got)
 	}
 	if got := renderDNS(t, testDNSReport(), "human", 90); strings.Count(got, "→") != 1 {
 		t.Errorf("the shared alias is repeated:\n%s", got)
@@ -184,7 +216,7 @@ func TestDNSJSONValidatesAgainstSchema(t *testing.T) {
 	}
 	empty := testDNSReport()
 	empty.Status, empty.Error = "failed", &observe.ErrorInfo{Category: observe.ErrorDNSNoRecords, Phase: observe.PhaseDNS, Message: "none"}
-	for name, r := range map[string]*observe.DNSReport{"answered": testDNSReport(), "failover": failoverDNSReport(), "missing": missingDNSReport(), "unconfigured": unconfiguredDNSReport(), "no records": empty} {
+	for name, r := range map[string]*observe.DNSReport{"answered": testDNSReport(), "failover": failoverDNSReport(), "compared": comparedDNSReport(), "system": systemDiffersDNSReport(), "missing": missingDNSReport(), "unconfigured": unconfiguredDNSReport(), "no records": empty} {
 		var b bytes.Buffer
 		if err := WriteDNSJSON(&b, r); err != nil {
 			t.Fatal(err)

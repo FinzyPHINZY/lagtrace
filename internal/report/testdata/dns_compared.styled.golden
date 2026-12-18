@@ -1,0 +1,6 @@
+[1mwww.example.test[0m · compared 1.1.1.1 and 2001:4860:4860::8888
+
+  [2mCNAME [0m 1.1.1.1                www.example.test → example.test   [2mTTL 5m[0m
+  [2mA     [0m 1.1.1.1                203.0.113.7                       [2mTTL 5m[0m            12 ms
+  [2m      [0m                        203.0.113.8                       [2mTTL 1h 1m 40s[0m
+  [2m      [0m 2001:4860:4860::8888   [31mname does not exist (NXDOMAIN)[0m    [2m[0m                  19 ms
