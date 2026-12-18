@@ -4,6 +4,10 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ## [Unreleased]
 
+### Added
+
+- `lagtrace tls <host[:port]>` checks a server's certificate and TLS settings without sending an HTTP request: trust, the chain the server sent, expiry, TLS version, cipher and ALPN. It exits 1 when the certificate is not trusted, and reports when a server asks for a client certificate. JSON output follows the new `api/schema/tls-v1.json`.
+
 ## [1.1.2] - 2026-12-18
 
 ### Fixed

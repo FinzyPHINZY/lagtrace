@@ -16,3 +16,15 @@ The public [JSON Schema](../api/schema/v1.json) is the exact validation contract
 Durations and start offsets ending in `_ns` are integer nanoseconds from the run's monotonic start. UTC timestamps use RFC 3339. Unavailable phase values are `null` with `unavailable_reason`; zero is a measured zero and must not be substituted for missing data. Response bodies and private keys are never included. Only an allowlist of response headers is emitted, and secrets in URLs, headers and error messages are redacted before encoding.
 
 See [timing semantics](timing.md) and [finding rules](findings.md) for interpretation. The schema and golden fixture in `internal/report/testdata` are compatibility checks.
+
+## `lagtrace tls`
+
+`lagtrace tls --format json` follows [tls-v1.json](../api/schema/tls-v1.json) and sets `kind` to `"tls"`. Diagnose reports have no `kind` field. The `dns`, `connect_attempts`, `tls`, `error` and `findings` objects have the same shape as in a diagnose report. `phases` contains only `dns`, `tcp_connect`, `tls` and `total`.
+
+| `client_certificate.outcome` | Meaning |
+|---|---|
+| `not_requested` | The server did not ask for a client certificate. |
+| `no_rejection_seen` | It asked, and did not reject the connection within 250 ms. This does not prove acceptance. |
+| `rejected` | It asked, then ended the connection with a TLS alert. |
+| `connection_closed` | It asked, then closed the connection without an alert. |
+| `unknown` | The handshake did not get far enough to tell. |

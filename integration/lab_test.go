@@ -67,16 +67,18 @@ func TestLabScenarios(t *testing.T) {
 		args []string
 		rule string
 	}{
-		{"slow-ttfb", []string{"--cacert", caPath, "https://127.0.0.1:18081/"}, "ttfb.dominant"},
-		{"slow-dns", []string{"--resolver", "127.0.0.1:15353", "--ipv4", "http://slow.lab:18082/"}, "dns.slow"},
-		{"slow-tls", []string{"--cacert", caPath, "https://127.0.0.1:18083/"}, "tls.slow_vs_rtt"},
-		{"expiring-cert", []string{"--cacert", caPath, "https://127.0.0.1:18084/"}, "tls.expiring"},
-		{"wrong-host", []string{"--cacert", caPath, "https://127.0.0.1:18085/"}, "tls.verify_failed"},
-		{"broken-ipv6", []string{"--resolver", "127.0.0.1:15353", "http://broken.lab:18086/"}, "ip.family_fallback"},
-		{"redirect-chain", []string{"http://127.0.0.1:18087/"}, "redirect.overhead"},
+		{"slow-ttfb", []string{"diagnose", "--cacert", caPath, "https://127.0.0.1:18081/"}, "ttfb.dominant"},
+		{"slow-dns", []string{"diagnose", "--resolver", "127.0.0.1:15353", "--ipv4", "http://slow.lab:18082/"}, "dns.slow"},
+		{"slow-tls", []string{"diagnose", "--cacert", caPath, "https://127.0.0.1:18083/"}, "tls.slow_vs_rtt"},
+		{"expiring-cert", []string{"diagnose", "--cacert", caPath, "https://127.0.0.1:18084/"}, "tls.expiring"},
+		{"wrong-host", []string{"diagnose", "--cacert", caPath, "https://127.0.0.1:18085/"}, "tls.verify_failed"},
+		{"broken-ipv6", []string{"diagnose", "--resolver", "127.0.0.1:15353", "http://broken.lab:18086/"}, "ip.family_fallback"},
+		{"redirect-chain", []string{"diagnose", "http://127.0.0.1:18087/"}, "redirect.overhead"},
+		{"tls-expiring-cert", []string{"tls", "--cacert", caPath, "127.0.0.1:18084"}, "tls.expiring"},
+		{"tls-wrong-host", []string{"tls", "--cacert", caPath, "127.0.0.1:18085"}, "tls.verify_failed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			args := append([]string{"diagnose", "--format", "json"}, tc.args...)
+			args := append(tc.args, "--format", "json")
 			output, _ := binaryCommand(args...).CombinedOutput()
 			var doc struct {
 				Findings []struct {
