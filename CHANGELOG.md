@@ -4,6 +4,8 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-18
+
 ### Fixed
 
 - The TLS phase and the totals no longer include the time lagtrace spends loading the system's trusted certificates. On Linux this added about 10 ms to the first HTTPS connection of a run.
@@ -44,7 +46,8 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 - Local integration lab.
 - Installation through Homebrew, Scoop, `.deb` and `.rpm` packages, `install.sh`, `install.ps1`, `go install` and GitHub Releases archives with checksums, signatures and SBOMs.
 
-[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/FinzyPHINZY/lagtrace/releases/tag/v1.0.0
