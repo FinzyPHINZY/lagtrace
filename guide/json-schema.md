@@ -28,3 +28,22 @@ See [timing semantics](timing.md) and [finding rules](findings.md) for interpret
 | `rejected` | It asked, then ended the connection with a TLS alert. |
 | `connection_closed` | It asked, then closed the connection without an alert. |
 | `unknown` | The handshake did not get far enough to tell. |
+
+## `lagtrace dns`
+
+`lagtrace dns --format json` follows [dns-v1.json](../api/schema/dns-v1.json) and sets `kind` to `"dns"`. `lookups` has one entry per requested record type. Each lists its `records`, the `cname_chain` that led to them, and every question sent in `queries`, with the server, transport, response code, flags and all three answer sections. TTLs are in seconds. `source` is `configured` for this computer's DNS servers or `resolver` for `--resolver`.
+
+| `lookups[].outcome` | Meaning |
+|---|---|
+| `answered` | At least one record of this type was found. |
+| `no_records` | The name exists but has no record of this type. |
+| `nxdomain` | The server says the name does not exist. |
+| `servfail` | The server could not get an answer. |
+| `refused` | The server refused the question. |
+| `no_response` | No answer arrived. |
+| `tcp_failed` | The UDP answer was truncated and the TCP retry failed. |
+| `cname_loop` | The CNAME chain loops or is longer than 16 records. |
+| `cancelled` | The command was interrupted first. |
+| `failed` | The server answered with another error code. |
+
+The `authenticated_data` flag is what the server claimed. lagtrace does not validate DNSSEC.

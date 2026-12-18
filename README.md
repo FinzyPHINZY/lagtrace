@@ -116,6 +116,7 @@ You can also download a release archive manually. Verify its SHA-256 digest agai
 lagtrace diagnose https://api.example.com/orders
 lagtrace diagnose --samples 5 https://api.example.com/orders     # cold vs warm connections
 lagtrace diagnose --format json -o report.json https://example.com
+lagtrace dns example.com --type MX,TXT                           # DNS records, and which server answered
 lagtrace tls example.com                                         # certificate and TLS check, no request sent
 lagtrace tls 192.0.2.10:8443 --sni api.example.com               # check one server directly
 ```
@@ -123,6 +124,12 @@ lagtrace tls 192.0.2.10:8443 --sni api.example.com               # check one ser
 In an interactive terminal the waterfall fills in live as each phase completes, then settles into the final report. Pipes, files, `--quiet`, `TERM=dumb` and `--format json` get plain, script-friendly output; `NO_COLOR` keeps the live view without color.
 
 Try every finding locally with the [diagnostic lab](examples/lab/README.md): slow first byte, slow DNS, slow TLS, an expiring certificate, a wrong hostname, a broken IPv6 address and a redirect chain.
+
+## Checking DNS
+
+`lagtrace dns <name>` asks the DNS servers configured on this computer directly. It shows the records, their TTLs, any CNAME chain, how long the answer took and which server gave it. It tells "this name does not exist" apart from "the server failed" and "nothing answered", because only the first says anything about the name. If the first server fails, it tries the next and shows both.
+
+Use `--type` for other records (A, AAAA, CNAME, MX, TXT, NS, SOA, PTR, SRV, CAA), `--reverse` to look up the name of an IP address, and `--resolver` to ask a specific server. The command exits 1 when no requested record is found. It asks DNS only: the hosts file and search domains are not used, and neither are per-domain VPN resolvers on macOS or split-DNS rules on Windows.
 
 ## Checking a certificate
 
@@ -142,11 +149,13 @@ Connection and TLS: `--ipv4`, `--ipv6`, `--resolver`, `--connect-to`, `--sni`, `
 
 Global output flags: `--format human|json`, `-o, --output`, `-v, --verbose`, `-q, --quiet`, `--no-color`. `LAGTRACE_*` environment variables mirror them. `NO_COLOR` disables color. Run `lagtrace diagnose --help` for complete flag descriptions.
 
+`lagtrace dns` accepts `--type` (A,AAAA), `--reverse`, `--resolver`, `--timeout` (5s) and the global output flags.
+
 `lagtrace tls` accepts `--timeout` (10s), `--ipv4`, `--ipv6`, `--resolver`, `--connect-to`, `--sni`, `--cacert`, `--cert`, `--key`, `--insecure` and the global output flags.
 
 ## JSON and exit codes
 
-`lagtrace diagnose --format json <url>` writes one schema v1 document. It includes the method, per-sample hops, phase observations in integer nanoseconds, aggregates, and findings with evidence IDs. The [schema](api/schema/v1.json) is the machine contract; see the [field reference](guide/json-schema.md). `lagtrace tls --format json` has [its own schema](api/schema/tls-v1.json), marked with `"kind": "tls"`. `-o report.json` writes with mode `0600` on Unix.
+`lagtrace diagnose --format json <url>` writes one schema v1 document. It includes the method, per-sample hops, phase observations in integer nanoseconds, aggregates, and findings with evidence IDs. The [schema](api/schema/v1.json) is the machine contract; see the [field reference](guide/json-schema.md). `lagtrace dns` and `lagtrace tls` have their own schemas ([dns](api/schema/dns-v1.json), [tls](api/schema/tls-v1.json)), marked with `"kind": "dns"` and `"kind": "tls"`. `-o report.json` writes with mode `0600` on Unix.
 
 Exit codes: `0` success, `1` diagnostic failure or status expectation mismatch, `2` invalid input, `3` internal error, `130` interruption. A non-2xx HTTP status alone is evidence and does not cause exit 1. A partial report is emitted on diagnostic failure and interruption.
 

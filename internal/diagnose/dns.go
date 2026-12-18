@@ -55,7 +55,7 @@ func EvaluateDNS(report *observe.DNSReport) []observe.Finding {
 			case q.Rcode == nil && q.Truncated:
 				add("tcp "+server, "dns.no_response", severity, "high", fmt.Sprintf("DNS server %s truncated its answer, and the TCP retry failed", server), "Large DNS answers need TCP. A firewall that allows only UDP port 53 causes this.", "The failed retry does not show where the TCP connection was blocked.", another, q.ID)
 			case q.Rcode == nil:
-				add("silent "+server, "dns.no_response", severity, "high", fmt.Sprintf("DNS server %s did not respond", server), "No answer arrived, so this says nothing about the name.", "Each server is asked once, so a single lost packet looks the same.", another, q.ID)
+				add("silent "+server, "dns.no_response", severity, "high", silentSummary(report, q.Server), "No answer arrived, so this says nothing about the name.", "Each server is asked once, so a single lost packet looks the same.", another, q.ID)
 			}
 			if q.Rcode != nil && q.DurationNS >= slowDNS && (slowest == nil || q.DurationNS > slowest.DurationNS) {
 				slowest = q
@@ -99,6 +99,28 @@ func EvaluateDNS(report *observe.DNSReport) []observe.Finding {
 		findings[i].ID = fmt.Sprintf("fnd_%d", i+1)
 	}
 	return findings
+}
+
+func silentSummary(report *observe.DNSReport, server string) string {
+	var types []string
+	answered := false
+	for _, lookup := range report.Lookups {
+		for _, q := range lookup.Queries {
+			if q.Server == server && q.Rcode != nil {
+				answered = true
+			} else if q.Server == server && !q.Truncated && (len(types) == 0 || types[len(types)-1] != lookup.Type) {
+				types = append(types, lookup.Type)
+			}
+		}
+	}
+	if !answered {
+		return "DNS server " + serverName(server) + " did not respond"
+	}
+	noun := " query"
+	if len(types) > 1 {
+		noun = " queries"
+	}
+	return "DNS server " + serverName(server) + " did not answer the " + strings.Join(types, " and ") + noun
 }
 
 func repeatCommand(report *observe.DNSReport) string {

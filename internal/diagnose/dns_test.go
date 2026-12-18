@@ -44,6 +44,7 @@ func TestEvaluateDNS(t *testing.T) {
 		{"refused", dnsReport(lookup("A", "refused", dnsQuery("q1", one, "REFUSED", 9))), []string{"dns.server_failure:error"}, "REFUSED"},
 		{"odd code", dnsReport(lookup("A", "failed", dnsQuery("q1", one, "NOTIMP", 9))), []string{"dns.server_failure:error"}, "NOTIMP"},
 		{"silent", dnsReport(lookup("A", "no_response", dnsQuery("q1", one, "", 5000))), []string{"dns.no_response:error"}, "10.0.0.1 did not respond"},
+		{"silent for one type", dnsReport(lookup("MX", "answered", dnsQuery("q1", one, "NOERROR", 9)), lookup("TXT", "no_response", dnsQuery("q2", one, "", 5000)), lookup("NS", "no_response", dnsQuery("q3", one, "", 5000))), []string{"dns.no_response:error"}, "10.0.0.1 did not answer the TXT and NS queries"},
 		{"tcp blocked", dnsReport(lookup("TXT", "tcp_failed", truncated)), []string{"dns.no_response:error"}, "TCP"},
 		{"second server", dnsReport(lookup("A", "answered", dnsQuery("q1", one, "", 2500), dnsQuery("q2", two, "NOERROR", 9))), []string{"dns.no_response:warning"}, "10.0.0.1 did not respond"},
 		{"both fail", dnsReport(lookup("A", "no_response", dnsQuery("q1", one, "SERVFAIL", 9), dnsQuery("q2", two, "", 900))), []string{"dns.no_response:error", "dns.server_failure:error"}, ""},
