@@ -48,16 +48,16 @@ func hookedRoundTrip(t *testing.T, session Session, target string) (*Exchange, [
 
 func assertHookOrder(t *testing.T, e *Exchange, calls []hookCall) {
 	t.Helper()
-	var want []hookCall
-	if e.WriteStarted {
-		want = append(want, hookCall{observe.PhaseRequestWrite, true, e.WriteStart})
+	if !e.WriteStarted {
+		t.Fatal("write start not recorded")
 	}
-	want = append(want, []hookCall{
+	want := []hookCall{
+		{observe.PhaseRequestWrite, true, e.WriteStart},
 		{observe.PhaseRequestWrite, false, e.WriteEnd},
 		{observe.PhaseTTFBWait, true, e.WriteEnd},
 		{observe.PhaseTTFBWait, false, e.FirstByte},
 		{observe.PhaseBodyDownload, true, e.FirstByte},
-	}...)
+	}
 	if len(calls) != len(want) {
 		t.Fatalf("calls %#v, want %#v", calls, want)
 	}

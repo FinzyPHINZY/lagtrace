@@ -4,6 +4,12 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ## [Unreleased]
 
+### Fixed
+
+- On HTTP/2, request write no longer includes the time spent on DNS, TCP and TLS.
+- Runs that get no response no longer report HTTP status 0 or a "HTTP response status was 0" finding. In JSON, `http` is `null` for those hops.
+- With `--expect-status`, a run that gets no response keeps its real error instead of reporting a status mismatch.
+
 ## [1.1.0] - 2026-12-17
 
 ### Added

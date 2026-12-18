@@ -51,6 +51,7 @@ func (s *h2Session) RoundTrip(ctx context.Context, req *http.Request, maxBody in
 	defer stopTimer()
 	request := req.WithContext(httptrace.WithClientTrace(requestCtx, trace))
 	ex.Reused = s.requests.Add(1) > 1
+	trace.GotConn(httptrace.GotConnInfo{Reused: ex.Reused})
 	response, err := s.client.RoundTrip(request)
 	stopTimer()
 	ex.Reused = events.copyTo(ex) || ex.Reused
