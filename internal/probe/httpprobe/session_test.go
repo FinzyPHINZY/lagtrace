@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -162,6 +163,25 @@ func TestMTLSFailureSurfacesAtHTTPExchange(t *testing.T) {
 	ca := testfix.NewCA(t)
 	serverCert := ca.Issue(testfix.CertValid, "localhost")
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{Cert: &serverCert, ClientCAs: ca.Pool()}, testfix.TLSH1)
+	// The server closes right after its alert, so the OS may reset the connection and discard the alert.
+	for attempt := 0; attempt < 10; attempt++ {
+		got := mTLSRejection(t, ca, server)
+		if got == nil {
+			t.Fatal("request without a client certificate succeeded")
+		}
+		if got.Category == observe.ErrorTLSHandshake && got.Phase == observe.PhaseTLS {
+			return
+		}
+		if got.Category != observe.ErrorHTTPProtocol || strings.Contains(got.Message, "tls:") {
+			t.Fatalf("mTLS server rejection error = %#v", got)
+		}
+		t.Logf("attempt %d lost the alert: %s", attempt, got.Message)
+	}
+	t.Fatal("no attempt surfaced the server's TLS alert")
+}
+
+func mTLSRejection(t *testing.T, ca *testfix.CA, server *testfix.HTTPServer) *observe.ErrorInfo {
+	t.Helper()
 	conn, err := net.Dial("tcp", server.Addr().String())
 	if err != nil {
 		t.Fatal(err)
@@ -180,10 +200,7 @@ func TestMTLSFailureSurfacesAtHTTPExchange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exchange := session.RoundTrip(context.Background(), request, 1024, 0)
-	if exchange.Err == nil || exchange.Err.Category != observe.ErrorTLSHandshake || exchange.Err.Phase != observe.PhaseTLS {
-		t.Fatalf("mTLS server rejection error = %#v", exchange.Err)
-	}
+	return session.RoundTrip(context.Background(), request, 1024, 0).Err
 }
 
 func newH1(t *testing.T, server *testfix.HTTPServer) (Session, string) {

@@ -67,9 +67,15 @@ func TestDialFirstWins(t *testing.T) {
 }
 
 func TestDialStaggerAndLoser(t *testing.T) {
+	requireLoopbackAlias(t)
 	var deltas []time.Duration
 	for i := 0; i < 3; i++ {
-		deltas = append(deltas, testDialStaggerAndLoser(t))
+		t.Run("attempt", func(t *testing.T) {
+			deltas = append(deltas, testDialStaggerAndLoser(t))
+		})
+	}
+	if len(deltas) != 3 {
+		t.Fatalf("got %d measurements, want 3", len(deltas))
 	}
 	slices.Sort(deltas)
 	if median := deltas[len(deltas)/2]; median >= 300*time.Millisecond {
