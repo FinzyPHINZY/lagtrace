@@ -31,7 +31,9 @@ See [timing semantics](timing.md) and [finding rules](findings.md) for interpret
 
 ## `lagtrace dns`
 
-`lagtrace dns --format json` follows [dns-v1.json](../api/schema/dns-v1.json) and sets `kind` to `"dns"`. `lookups` has one entry per requested record type. Each lists its `records`, the `cname_chain` that led to them, and every question sent in `queries`, with the server, transport, response code, flags and all three answer sections. TTLs are in seconds. `source` is `configured` for this computer's DNS servers or `resolver` for `--resolver`.
+`lagtrace dns --format json` follows [dns-v1.json](../api/schema/dns-v1.json) and sets `kind` to `"dns"`. `lookups` has one entry per requested record type. Each lists its `records`, the `cname_chain` that led to them, and every question sent in `queries`, with the server, transport, response code, flags and all three answer sections. TTLs are in seconds. `source` is `configured` for this computer's DNS servers, `resolver` for `--resolver` or `compared` for `--compare-resolvers`. When comparing, `lookups` has one entry per record type and server.
+
+`system_lookup` is this computer's normal address lookup. It is `null` unless the configured servers were asked for A or AAAA records. Its `outcome` is `answered`, `not_found`, `no_response`, `cancelled` or `failed`.
 
 | `lookups[].outcome` | Meaning |
 |---|---|

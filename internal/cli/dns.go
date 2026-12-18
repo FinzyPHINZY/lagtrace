@@ -29,13 +29,14 @@ func newDNSCmd(version string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "dns <name>",
 		Short:   "Show what DNS says about a name and which server said it",
-		Example: "  lagtrace dns example.com\n  lagtrace dns example.com --type MX,TXT\n  lagtrace dns --reverse 192.0.2.10",
+		Example: "  lagtrace dns example.com\n  lagtrace dns example.com --type MX,TXT\n  lagtrace dns --reverse 192.0.2.10\n  lagtrace dns example.com --compare-resolvers 1.1.1.1,8.8.8.8",
 		Args:    cobra.ExactArgs(1),
 	}
 	f := cmd.Flags()
 	f.StringSlice("type", []string{"A", "AAAA"}, "record types: "+strings.Join(dnsTypes, ", "))
 	f.Bool("reverse", false, "look up the name of an IP address")
 	f.String("resolver", "", "ask this DNS server instead of the configured ones")
+	f.StringSlice("compare-resolvers", nil, "ask 2 to 5 DNS servers and compare their answers")
 	f.Duration("timeout", 5*time.Second, "overall timeout")
 	cmd.RunE = func(cmd *cobra.Command, args []string) (err error) {
 		defer func() {
@@ -85,6 +86,24 @@ func runDNS(cmd *cobra.Command, raw, version string) error {
 		value, _ := f.GetString("resolver")
 		if spec.Resolver, err = dnsprobe.ParseServer(value); err != nil {
 			return invalid("--resolver must be a DNS server address, with an optional port")
+		}
+	}
+	if f.Changed("compare-resolvers") {
+		if f.Changed("resolver") {
+			return invalid("--compare-resolvers and --resolver conflict")
+		}
+		values, _ := f.GetStringSlice("compare-resolvers")
+		for _, value := range values {
+			server, err := dnsprobe.ParseServer(strings.TrimSpace(value))
+			if err != nil {
+				return invalid("--compare-resolvers must list DNS server addresses, with optional ports")
+			}
+			if !slices.Contains(spec.Compare, server) {
+				spec.Compare = append(spec.Compare, server)
+			}
+		}
+		if len(spec.Compare) < 2 || len(spec.Compare) > 5 {
+			return invalid("--compare-resolvers needs 2 to 5 different DNS servers")
 		}
 	}
 	if spec.Timeout, _ = f.GetDuration("timeout"); spec.Timeout <= 0 {

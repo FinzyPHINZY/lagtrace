@@ -1,6 +1,7 @@
 package diagnose
 
 import (
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -84,6 +85,117 @@ func TestEvaluateDNSNextCommandRepeatsTheLookup(t *testing.T) {
 	reverse := dnsReport(failed("PTR"))
 	reverse.Target, reverse.Name = "192.0.2.1", "1.2.0.192.in-addr.arpa"
 	if got := EvaluateDNS(reverse)[0].Next[0]; got != "lagtrace dns --reverse 192.0.2.1 --resolver <another server>" {
+		t.Errorf("next = %q", got)
+	}
+}
+
+func TestEvaluateDNSCompared(t *testing.T) {
+	const one, two, three = "1.1.1.1:53", "8.8.8.8:53", "9.9.9.9:53"
+	answer := func(id, server, qtype string, values ...string) observe.DNSLookup {
+		l := observe.DNSLookup{Type: qtype, Server: server, Outcome: "answered", Queries: []observe.DNSMessage{dnsQuery(id, server, "NOERROR", 9)}}
+		if len(values) == 0 {
+			l.Outcome = "no_records"
+		}
+		for i, v := range values {
+			l.Records = append(l.Records, observe.DNSRecord{Type: qtype, Value: v, TTL: uint32(i + len(id))})
+		}
+		return l
+	}
+	failure := func(id, server, outcome, rcode string) observe.DNSLookup {
+		return observe.DNSLookup{Type: "A", Server: server, Outcome: outcome, Queries: []observe.DNSMessage{dnsQuery(id, server, rcode, 9)}}
+	}
+	for _, tc := range []struct {
+		name    string
+		lookups []observe.DNSLookup
+		want    []string
+		summary string
+	}{
+		{"same", []observe.DNSLookup{answer("q1", one, "A", "192.0.2.1", "192.0.2.2"), answer("q22", two, "A", "192.0.2.2", "192.0.2.1")}, []string{}, ""},
+		{"same names", []observe.DNSLookup{answer("q1", one, "NS", "NS1.example.test"), answer("q2", two, "NS", "ns1.example.test")}, []string{}, ""},
+		{"text case", []observe.DNSLookup{answer("q1", one, "TXT", `"Key"`), answer("q2", two, "TXT", `"key"`)}, []string{"dns.resolvers_disagree:info"}, "different TXT records"},
+		{"records", []observe.DNSLookup{answer("q1", one, "A", "192.0.2.1"), answer("q2", two, "A", "192.0.2.2"), answer("q3", one, "AAAA"), answer("q4", two, "AAAA")}, []string{"dns.resolvers_disagree:info"}, "different A records"},
+		{"one empty", []observe.DNSLookup{answer("q1", one, "A", "192.0.2.1"), answer("q2", two, "A")}, []string{"dns.resolvers_disagree:warning"}, "different results for A"},
+		{"nxdomain", []observe.DNSLookup{answer("q1", one, "A", "192.0.2.1"), failure("q2", two, "nxdomain", "NXDOMAIN")}, []string{"dns.name_not_found:error", "dns.resolvers_disagree:warning"}, "8.8.8.8 says"},
+		{"silent", []observe.DNSLookup{answer("q1", one, "A", "192.0.2.1"), failure("q2", two, "no_response", ""), answer("q3", three, "A", "192.0.2.1")}, []string{"dns.no_response:error"}, "8.8.8.8 did not respond"},
+		{"none", []observe.DNSLookup{answer("q1", one, "MX"), answer("q2", two, "MX")}, []string{"dns.no_records:info"}, "has no MX records"},
+	} {
+		report := dnsReport(tc.lookups...)
+		report.Source = "compared"
+		report.Servers = []observe.DNSServer{{Address: one}, {Address: two}}
+		findings := EvaluateDNS(report)
+		if got := ruleIDs(findings); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+			continue
+		}
+		if tc.summary != "" && !strings.Contains(findings[0].Summary, tc.summary) {
+			t.Errorf("%s: summary %q", tc.name, findings[0].Summary)
+		}
+		for _, f := range findings {
+			if strings.Contains(strings.ToLower(f.Summary+f.Explanation+f.Limitations[0]), "propagat") || len(f.Evidence) == 0 {
+				t.Errorf("%s: %+v", tc.name, f)
+			}
+			if strings.Contains(f.Next[0], "<") || (f.RuleID == "dns.resolvers_disagree" && !strings.Contains(f.Next[0], "--compare-resolvers 1.1.1.1,8.8.8.8")) {
+				t.Errorf("%s: next %q", tc.name, f.Next[0])
+			}
+		}
+	}
+}
+
+func TestEvaluateDNSSystemDiffers(t *testing.T) {
+	const server = "10.0.0.1:53"
+	lookup := func(outcome, rcode string, values ...string) observe.DNSLookup {
+		l := observe.DNSLookup{Type: "A", Server: server, Outcome: outcome, Queries: []observe.DNSMessage{dnsQuery("q1", server, rcode, 9)}}
+		for _, v := range values {
+			l.Records = append(l.Records, observe.DNSRecord{Type: "A", Value: v})
+		}
+		return l
+	}
+	system := func(outcome string, addresses ...string) *observe.SystemLookup {
+		s := &observe.SystemLookup{ID: "sys_1", Outcome: outcome}
+		for _, a := range addresses {
+			s.Addresses = append(s.Addresses, netip.MustParseAddr(a))
+		}
+		return s
+	}
+	for _, tc := range []struct {
+		name    string
+		dns     observe.DNSLookup
+		system  *observe.SystemLookup
+		differs string
+	}{
+		{"same", lookup("answered", "NOERROR", "192.0.2.1"), system("answered", "192.0.2.1"), ""},
+		{"one shared", lookup("answered", "NOERROR", "192.0.2.1", "192.0.2.2"), system("answered", "192.0.2.2", "192.0.2.3"), ""},
+		{"nothing shared", lookup("answered", "NOERROR", "192.0.2.1"), system("answered", "127.0.0.1"), "different addresses"},
+		{"system only", lookup("nxdomain", "NXDOMAIN"), system("answered", "127.0.0.1"), "but the DNS server did not"},
+		{"dns only", lookup("answered", "NOERROR", "192.0.2.1"), system("not_found"), "but the system lookup did not"},
+		{"both missing", lookup("nxdomain", "NXDOMAIN"), system("not_found"), ""},
+		{"both failing", lookup("servfail", "SERVFAIL"), system("no_response"), ""},
+		{"cancelled", lookup("answered", "NOERROR", "192.0.2.1"), system("cancelled"), ""},
+		{"not run", lookup("answered", "NOERROR", "192.0.2.1"), nil, ""},
+	} {
+		report := dnsReport(tc.dns)
+		report.SystemLookup = tc.system
+		var found *observe.Finding
+		for _, f := range EvaluateDNS(report) {
+			if f.RuleID == "dns.system_differs" {
+				found = &f
+			}
+		}
+		if (found != nil) != (tc.differs != "") {
+			t.Errorf("%s: finding %+v", tc.name, found)
+			continue
+		}
+		if found != nil && (!strings.Contains(found.Summary, tc.differs) || found.Severity != "warning" || !slices.Contains(found.Evidence, "sys_1") || !strings.Contains(found.Explanation, "hosts file")) {
+			t.Errorf("%s: %+v", tc.name, found)
+		}
+	}
+}
+
+func TestEvaluateDNSComparedSlowServer(t *testing.T) {
+	const slow = "8.8.8.8:53"
+	report := dnsReport(observe.DNSLookup{Type: "MX", Server: slow, Outcome: "answered", Queries: []observe.DNSMessage{dnsQuery("q1", slow, "NOERROR", 300)}})
+	report.Source = "compared"
+	if got := EvaluateDNS(report)[0].Next[0]; got != "lagtrace dns www.example.test --type MX --resolver 8.8.8.8" {
 		t.Errorf("next = %q", got)
 	}
 }

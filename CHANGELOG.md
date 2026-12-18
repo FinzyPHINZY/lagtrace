@@ -7,6 +7,8 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 ### Added
 
 - `lagtrace dns <name>` asks this computer's configured DNS servers directly and shows the records, TTLs, CNAME chain, timing and which server answered. It supports A, AAAA, CNAME, MX, TXT, NS, SOA, PTR, SRV and CAA, `--reverse` for IP addresses and `--resolver` for a specific server. JSON output follows the new `api/schema/dns-v1.json`.
+- `lagtrace dns --compare-resolvers` asks 2 to 5 DNS servers in parallel and points out where their answers differ.
+- `lagtrace dns` also runs this computer's normal address lookup, and warns when it disagrees with the DNS server.
 - `lagtrace tls <host[:port]>` checks a server's certificate and TLS settings without sending an HTTP request: trust, the chain the server sent, expiry, TLS version, cipher and ALPN. It exits 1 when the certificate is not trusted, and reports when a server asks for a client certificate. JSON output follows the new `api/schema/tls-v1.json`.
 
 ### Fixed
