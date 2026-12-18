@@ -4,6 +4,10 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ## [Unreleased]
 
+### Fixed
+
+- The TLS phase and the totals no longer include the time lagtrace spends loading the system's trusted certificates. On Linux this added about 10 ms to the first HTTPS connection of a run.
+
 ## [1.1.1] - 2026-12-18
 
 ### Fixed

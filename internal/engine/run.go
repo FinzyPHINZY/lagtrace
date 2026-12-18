@@ -16,6 +16,7 @@ func Run(ctx context.Context, spec RunSpec) *observe.Run {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	spec.preloadRoots(spec.Target)
 	clk := spec.clock
 	if clk == nil {
 		clk = observe.NewClock()

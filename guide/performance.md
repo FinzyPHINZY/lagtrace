@@ -11,6 +11,9 @@ Measured on 2026-12-17 from commit `ed230b0`. Each case ran 50 times with output
 | `lagtrace version` | 5.2 ms | 8.3 ms | 7.8 MiB |
 | `lagtrace diagnose --format json http://127.0.0.1:1/` (connection refused) | 8.3 ms | 10.2 ms | 9.4 MiB |
 | `lagtrace diagnose --format json http://127.0.0.1:<port>/` (local HTTP 200) | 9.3 ms | 10.9 ms | 10.0 MiB |
+| `lagtrace diagnose --format json --insecure https://127.0.0.1:<port>/` (local HTTPS 200) | 21.5 ms | 25.1 ms | 13.9 MiB |
+
+The HTTPS case was measured on 2026-12-18 for 1.1.2. About 10 ms of it is loading the system's trusted certificates, which happens before any phase is timed.
 
 Reference machine: Intel Core i7-8650U (4 cores, 8 threads, 1.90 GHz), 16 GB RAM, Linux 6.8, Go 1.23.4, `make build`.
 

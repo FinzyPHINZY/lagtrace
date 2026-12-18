@@ -15,6 +15,8 @@ lagtrace measures each phase on one monotonic clock. JSON durations and offsets 
 
 Phases can overlap. Their durations should not be added to estimate total time. DNS queries for the other address family may continue after dialing starts. A reused connection has unavailable DNS, TCP, and TLS phases for that hop.
 
+The system's trusted certificates are loaded before the hop starts, so they are not part of any phase. The `tls` phase does include the cryptographic work on both sides, which depends on the key exchange. Binaries built with Go 1.27 prefer P-384, which takes a few milliseconds longer than the X25519 exchange many other clients prefer.
+
 ## curl comparison
 
 The local comparison harness maps curl's values as follows:
@@ -26,4 +28,4 @@ The local comparison harness maps curl's values as follows:
 | `request_write + ttfb_wait` | `time_starttransfer - time_pretransfer` |
 | `total` | `time_total` |
 
-The harness uses `curl --resolve` and lagtrace `--connect-to` so both skip DNS and reach the same local fixture. It compares medians of five cold processes, except for the 5 MB body, where single runs vary too much and it compares the fastest of fifteen. The ordinary tolerance is the larger of 5 ms or 10%. For the short TLS and total phases, it allows the larger of 10 ms or 20%; for HTTP/2 request plus first byte and a 5 MB body total, it allows the larger of 15 ms or 20%. The two HTTP/2 implementations schedule stream setup differently, and local body reading and buffering differ enough to exceed the tighter tolerance. On very short TLS requests, process scheduling and trust bundle loading can exceed 5 ms. These wider bounds apply only to those fixtures. curl may count request write differently, especially on HTTP/2, and its reported connection timing includes failed attempts as lagtrace's `tcp_connect` does.
+The harness uses `curl --resolve` and lagtrace `--connect-to` so both skip DNS and reach the same local fixture. It compares medians of five cold processes, except for the 5 MB body, where single runs vary too much and it compares the fastest of fifteen. The ordinary tolerance is the larger of 5 ms or 10%. For the short TLS and total phases, it allows the larger of 10 ms or 20%; for HTTP/2 request plus first byte and a 5 MB body total, it allows the larger of 15 ms or 20%. The two HTTP/2 implementations schedule stream setup differently, and local body reading and buffering differ enough to exceed the tighter tolerance. On very short TLS requests, process scheduling, key exchange choice and curl's trust bundle loading can exceed 5 ms. These wider bounds apply only to those fixtures. curl may count request write differently, especially on HTTP/2, and its reported connection timing includes failed attempts as lagtrace's `tcp_connect` does.

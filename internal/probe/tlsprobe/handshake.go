@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/FinzyPHINZY/lagtrace/internal/observe"
@@ -126,6 +127,12 @@ func LoadClientCert(certFile, keyFile string) (*tls.Certificate, error) {
 		return nil, err
 	}
 	return &cert, nil
+}
+
+var systemRoots sync.Once
+
+func PreloadSystemRoots() {
+	systemRoots.Do(func() { _, _ = x509.SystemCertPool() })
 }
 
 func LoadCAPool(file string) (*x509.CertPool, error) {
