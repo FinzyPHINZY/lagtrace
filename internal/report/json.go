@@ -78,69 +78,77 @@ func cloneRun(run *observe.Run) (*observe.Run, error) {
 }
 
 func redactRun(run *observe.Run, r *security.Redactor) {
-	allowedHeaders := map[string]struct{}{}
-	for _, name := range strings.Split(httpprobe.AllowedHeaders, ",") {
-		allowedHeaders[http.CanonicalHeaderKey(strings.TrimSpace(name))] = struct{}{}
-	}
 	run.Target = redactURL(r, run.Target, nil)
 	for si := range run.Samples {
 		for hi := range run.Samples[si].Hops {
 			h := &run.Samples[si].Hops[hi]
-			baseURL, _ := url.Parse(h.URL)
-			h.URL = redactURL(r, h.URL, nil)
-			if h.Error != nil {
-				h.Error.Message = r.URLString(h.Error.Message)
-			}
-			if h.Proxy != nil {
-				h.Proxy.URL = redactURL(r, h.Proxy.URL, nil)
-			}
-			for i := range h.ConnectAttempts {
-				h.ConnectAttempts[i].Error = r.URLString(h.ConnectAttempts[i].Error)
-			}
-			if h.DNS != nil {
-				h.DNS.Server = r.Text(h.DNS.Server)
-				for i := range h.DNS.Queries {
-					q := &h.DNS.Queries[i]
-					q.Server = r.Text(q.Server)
-					if q.Error != nil {
-						q.Error.Message = r.URLString(q.Error.Message)
-					}
-				}
-			}
-			if h.TLS != nil {
-				h.TLS.ServerName = r.Text(h.TLS.ServerName)
-				for i := range h.TLS.Chain {
-					c := &h.TLS.Chain[i]
-					c.Subject = r.Text(c.Subject)
-					c.Issuer = r.Text(c.Issuer)
-					for j := range c.SANs {
-						c.SANs[j] = r.Text(c.SANs[j])
-					}
-				}
-				if h.TLS.VerifyError != nil {
-					h.TLS.VerifyError.Detail = r.URLString(h.TLS.VerifyError.Detail)
-				}
-			}
-			if h.HTTP != nil {
-				h.HTTP.StatusText = r.Text(h.HTTP.StatusText)
-				h.HTTP.Location = redactURL(r, h.HTTP.Location, baseURL)
-				for name, value := range h.HTTP.Headers {
-					canonical := http.CanonicalHeaderKey(name)
-					if _, ok := allowedHeaders[canonical]; !ok {
-						delete(h.HTTP.Headers, name)
-						continue
-					}
-					if canonical == "Location" {
-						h.HTTP.Headers[name] = redactURL(r, value, baseURL)
-					} else {
-						h.HTTP.Headers[name] = r.Header(canonical, value)
-					}
-				}
+			redactHop(h, r)
+		}
+	}
+	redactFindings(run.Findings, r)
+}
+
+func redactHop(h *observe.Hop, r *security.Redactor) {
+	allowedHeaders := map[string]struct{}{}
+	for _, name := range strings.Split(httpprobe.AllowedHeaders, ",") {
+		allowedHeaders[http.CanonicalHeaderKey(strings.TrimSpace(name))] = struct{}{}
+	}
+	baseURL, _ := url.Parse(h.URL)
+	h.URL = redactURL(r, h.URL, nil)
+	if h.Error != nil {
+		h.Error.Message = r.URLString(h.Error.Message)
+	}
+	if h.Proxy != nil {
+		h.Proxy.URL = redactURL(r, h.Proxy.URL, nil)
+	}
+	for i := range h.ConnectAttempts {
+		h.ConnectAttempts[i].Error = r.URLString(h.ConnectAttempts[i].Error)
+	}
+	if h.DNS != nil {
+		h.DNS.Server = r.Text(h.DNS.Server)
+		for i := range h.DNS.Queries {
+			q := &h.DNS.Queries[i]
+			q.Server = r.Text(q.Server)
+			if q.Error != nil {
+				q.Error.Message = r.URLString(q.Error.Message)
 			}
 		}
 	}
-	for i := range run.Findings {
-		f := &run.Findings[i]
+	if h.TLS != nil {
+		h.TLS.ServerName = r.Text(h.TLS.ServerName)
+		for i := range h.TLS.Chain {
+			c := &h.TLS.Chain[i]
+			c.Subject = r.Text(c.Subject)
+			c.Issuer = r.Text(c.Issuer)
+			for j := range c.SANs {
+				c.SANs[j] = r.Text(c.SANs[j])
+			}
+		}
+		if h.TLS.VerifyError != nil {
+			h.TLS.VerifyError.Detail = r.URLString(h.TLS.VerifyError.Detail)
+		}
+	}
+	if h.HTTP != nil {
+		h.HTTP.StatusText = r.Text(h.HTTP.StatusText)
+		h.HTTP.Location = redactURL(r, h.HTTP.Location, baseURL)
+		for name, value := range h.HTTP.Headers {
+			canonical := http.CanonicalHeaderKey(name)
+			if _, ok := allowedHeaders[canonical]; !ok {
+				delete(h.HTTP.Headers, name)
+				continue
+			}
+			if canonical == "Location" {
+				h.HTTP.Headers[name] = redactURL(r, value, baseURL)
+			} else {
+				h.HTTP.Headers[name] = r.Header(canonical, value)
+			}
+		}
+	}
+}
+
+func redactFindings(findings []observe.Finding, r *security.Redactor) {
+	for i := range findings {
+		f := &findings[i]
 		f.Summary = r.URLString(f.Summary)
 		f.Explanation = r.URLString(f.Explanation)
 		for j := range f.Limitations {

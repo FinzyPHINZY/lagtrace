@@ -1,0 +1,9 @@
+api.example.test:443 → failed (TCP connect)
+
+  DNS lookup        4 ms
+  TCP connect      24 ms
+  TLS handshake        —
+
+  Error: connect_refused (tcp_connect): connection refused
+
+  Note: A proxy is configured for this host, but this command connects directly.

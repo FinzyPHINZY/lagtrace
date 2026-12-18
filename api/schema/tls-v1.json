@@ -1,0 +1,657 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/FinzyPHINZY/lagtrace/api/schema/tls-v1.json",
+  "title": "lagtrace tls report schema v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "tool",
+    "id",
+    "started_at",
+    "duration_ns",
+    "target",
+    "status",
+    "insecure",
+    "vantage",
+    "dns",
+    "connect_attempts",
+    "tls",
+    "client_certificate",
+    "phases",
+    "notes",
+    "error",
+    "findings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "kind": {
+      "const": "tls"
+    },
+    "tool": {
+      "$ref": "#/$defs/tool"
+    },
+    "id": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "duration_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "target": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "failed",
+        "interrupted"
+      ]
+    },
+    "insecure": {
+      "type": "boolean"
+    },
+    "vantage": {
+      "$ref": "#/$defs/vantage"
+    },
+    "dns": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/dns"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "connect_attempts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/connectAttempt"
+      }
+    },
+    "tls": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/tls"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "client_certificate": {
+      "$ref": "#/$defs/clientCertificate"
+    },
+    "phases": {
+      "$ref": "#/$defs/phases"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/error"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    }
+  },
+  "$defs": {
+    "phase": {
+      "enum": [
+        "dns",
+        "tcp_connect",
+        "proxy_connect",
+        "tls",
+        "request_write",
+        "ttfb_wait",
+        "body_download",
+        "total"
+      ]
+    },
+    "errorCategory": {
+      "enum": [
+        "dns_nxdomain",
+        "dns_servfail",
+        "dns_timeout",
+        "dns_no_address",
+        "dns_failure",
+        "connect_refused",
+        "connect_timeout",
+        "connect_unreachable",
+        "connect_failure",
+        "proxy_failure",
+        "tls_verify",
+        "tls_handshake",
+        "tls_timeout",
+        "http_protocol",
+        "http_timeout",
+        "redirect_limit",
+        "unsafe_redirect_method",
+        "timeout_total",
+        "cancelled",
+        "internal"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "phase",
+        "message"
+      ],
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/errorCategory"
+        },
+        "phase": {
+          "$ref": "#/$defs/phase"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "commit",
+        "go"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "go": {
+          "type": "string"
+        }
+      }
+    },
+    "vantage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os",
+        "arch",
+        "hostname_hash"
+      ],
+      "properties": {
+        "os": {
+          "type": "string"
+        },
+        "arch": {
+          "type": "string"
+        },
+        "hostname_hash": {
+          "type": "string"
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "phase",
+        "start_ns",
+        "duration_ns"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "phase": {
+          "$ref": "#/$defs/phase"
+        },
+        "start_ns": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "duration_ns": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "unavailable_reason": {
+          "type": "string"
+        }
+      }
+    },
+    "dnsQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "server",
+        "start_ns",
+        "duration_ns",
+        "rcode",
+        "answers",
+        "outcome",
+        "error"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "A",
+            "AAAA"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "start_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duration_ns": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "rcode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "outcome": {
+          "enum": [
+            "answered",
+            "failed",
+            "abandoned"
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/error"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "dns": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "server",
+        "queries",
+        "cname_chain",
+        "addrs"
+      ],
+      "properties": {
+        "path": {
+          "enum": [
+            "system",
+            "explicit"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "queries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dnsQuery"
+          }
+        },
+        "cname_chain": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "addrs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "connectAttempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "address",
+        "family",
+        "start_ns",
+        "end_ns",
+        "outcome",
+        "local_addr",
+        "error"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "address": {
+          "type": "string"
+        },
+        "family": {
+          "enum": [
+            "ipv4",
+            "ipv6"
+          ]
+        },
+        "start_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcome": {
+          "enum": [
+            "connected",
+            "refused",
+            "timeout",
+            "unreachable",
+            "cancelled_lost_race",
+            "error"
+          ]
+        },
+        "local_addr": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      }
+    },
+    "certSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "issuer",
+        "sans",
+        "not_before",
+        "not_after",
+        "sha256"
+      ],
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "sans": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "not_before": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "not_after": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      }
+    },
+    "verifyError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "detail"
+      ],
+      "properties": {
+        "category": {
+          "enum": [
+            "expired",
+            "not_yet_valid",
+            "hostname_mismatch",
+            "unknown_authority",
+            "other"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "tls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "cipher",
+        "alpn",
+        "server_name",
+        "resumed",
+        "verified",
+        "insecure",
+        "verify_error",
+        "chain",
+        "days_remaining",
+        "revocation"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "cipher": {
+          "type": "string"
+        },
+        "alpn": {
+          "type": "string"
+        },
+        "server_name": {
+          "type": "string"
+        },
+        "resumed": {
+          "type": "boolean"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "insecure": {
+          "type": "boolean"
+        },
+        "verify_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/verifyError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chain": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/certSummary"
+          }
+        },
+        "days_remaining": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "revocation": {
+          "type": "string"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "rule_id",
+        "rule_version",
+        "severity",
+        "confidence",
+        "summary",
+        "explanation",
+        "evidence",
+        "limitations",
+        "next"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "next": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "clientCertificate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requested",
+        "provided",
+        "outcome"
+      ],
+      "properties": {
+        "requested": {
+          "type": "boolean"
+        },
+        "provided": {
+          "type": "boolean"
+        },
+        "outcome": {
+          "enum": [
+            "not_requested",
+            "unknown",
+            "no_rejection_seen",
+            "rejected",
+            "connection_closed"
+          ]
+        }
+      }
+    },
+    "phases": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dns",
+        "tcp_connect",
+        "tls",
+        "total"
+      ],
+      "properties": {
+        "dns": {
+          "$ref": "#/$defs/observation"
+        },
+        "tcp_connect": {
+          "$ref": "#/$defs/observation"
+        },
+        "tls": {
+          "$ref": "#/$defs/observation"
+        },
+        "total": {
+          "$ref": "#/$defs/observation"
+        }
+      }
+    }
+  }
+}
