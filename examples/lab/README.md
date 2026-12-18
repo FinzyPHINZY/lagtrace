@@ -19,5 +19,7 @@ Stop it with `docker compose -f examples/lab/docker-compose.yml down`.
 | Wrong certificate host | `lagtrace diagnose --cacert examples/lab/bin/ca.pem https://127.0.0.1:18085/` | `tls.verify_failed` |
 | Broken IPv6 address, working IPv4 | `lagtrace diagnose --resolver 127.0.0.1:15353 http://broken.lab:18086/` | `ip.family_fallback` |
 | Three redirects, including another origin | `lagtrace diagnose http://127.0.0.1:18087/` | `redirect.overhead` |
+| Certificate check only, expiring | `lagtrace tls --cacert examples/lab/bin/ca.pem 127.0.0.1:18084` | `tls.expiring` |
+| Certificate check only, wrong host | `lagtrace tls --cacert examples/lab/bin/ca.pem 127.0.0.1:18085` | `tls.verify_failed` |
 
 Use `--format json` to inspect the exact `rule_id` and evidence IDs. At startup the lab creates one throwaway CA, signs every HTTPS fixture certificate with it, and writes the CA certificate to `examples/lab/bin/ca.pem`. Pass it with `--cacert` so certificates are fully verified and no `--insecure` is needed; the wrong-host scenario still fails verification because its certificate names a different host. The CA changes on every restart. The DNS fixture is implemented in the lab binary, with records mirrored in `dns/Corefile`, so the lab does not pull a CoreDNS image.

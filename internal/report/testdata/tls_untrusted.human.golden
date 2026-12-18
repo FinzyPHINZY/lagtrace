@@ -1,0 +1,15 @@
+api.example.test:443 → not trusted (hostname mismatch) · TLS 1.3 · h2 · 203.0.113.7 (IPv4)
+
+  DNS lookup        4 ms
+  TCP connect      24 ms
+  TLS handshake    38 ms
+
+Certificate
+  api.example.test         expires in 12 days (2026-12-30)
+  issued by Example CA R3  expires in 410 days (2028-02-01)
+  issued by Example Root   not sent by the server
+  Names       api.example.test, www.example.test
+  Cipher      TLS_AES_128_GCM_SHA256
+  Revocation  not checked
+
+  Error: tls_verify (tls): x509: certificate is valid for www.example.test, not api.example.test

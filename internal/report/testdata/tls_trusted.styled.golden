@@ -1,0 +1,20 @@
+api.example.test:443 → [32mtrusted · TLS 1.3 · h2 · 203.0.113.7 (IPv4)[0m
+
+  [2mDNS lookup   [0m     4 ms
+  [2mTCP connect  [0m    24 ms
+  [2mTLS handshake[0m    38 ms
+
+Certificate
+  api.example.test         [33mexpires in 12 days (2026-12-30)[0m
+  issued by Example CA R3  expires in 410 days (2028-02-01)
+  issued by Example Root   [2mnot sent by the server[0m
+  [2mNames      [0m api.example.test, www.example.test
+  [2mCipher     [0m TLS_AES_128_GCM_SHA256
+  [2mRevocation [0m not checked
+
+[2m╭ Findings ────────────────────────────────────────────────────────────────────────────╮[0m
+[2m│[0m [33m▲ warning[0m  TLS certificate expires in 12 days[2m  · high[0m                                [2m│[0m
+[2m│[0m   The certificate ends soon.                                                         [2m│[0m
+[2m│[0m   [2mLimits: One connection only.[0m                                                       [2m│[0m
+[2m│[0m   Next: lagtrace diagnose https://api.example.test:443/ --samples 5                  [2m│[0m
+[2m╰──────────────────────────────────────────────────────────────────────────────────────╯[0m

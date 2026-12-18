@@ -17,6 +17,7 @@ Findings are evidence summaries, not root-cause claims. Each has a stable `rule_
 | `tls.expiring` | Certificate expires in fewer than 14 days; error severity under 3 days | Only the peer certificate's validity period is assessed; revocation remains unknown. Renew and verify the deployed chain. |
 | `tls.verify_failed` | Trust or hostname verification failed with verification enabled | Shows the local trust context. Check SANs and CA configuration. |
 | `tls.insecure` | `--insecure` enabled on a TLS hop | Trust and hostname checks did not gate the request. Rerun with verification enabled. |
+| `tls.client_cert_requested` | `lagtrace tls` only: the server asked for a client certificate; error severity if it then rejected or closed the connection | A server can also check the certificate later, when it receives a request. Rerun with `--cert` and `--key`. |
 | `conn.failed` | No TCP attempt connected | Distinguish refusal, timeout and unreachable evidence; inspect firewall and listener. |
 | `dns.failed` | DNS returned no usable address or failed | Check resolver path and response category before changing records. |
 | `http.status` | Final HTTP status is outside 2xx/3xx | A non-2xx status alone does not fail the run. Set `--expect-status` for an assertion. |

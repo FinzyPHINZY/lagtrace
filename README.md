@@ -60,7 +60,7 @@ The network was fine. The connection and handshake took milliseconds, and the se
 
 **An API works on a laptop but fails in a container.** ◐ *Partially supported.* Run the same command with `--format json` in both environments. The reports show the resolved addresses, IPv4/IPv6 attempts, proxy use and the exact phase that failed, so the difference between the two environments becomes visible.
 
-**A custom domain breaks after a DNS or certificate change.** ◐ *Partially supported.* `diagnose` reports DNS answers, the certificate's SANs and expiry, and trust or hostname verification failures, all without turning verification off.
+**A custom domain breaks after a DNS or certificate change.** ◐ *Partially supported.* `diagnose` reports DNS answers, the certificate's SANs and expiry, and trust or hostname verification failures, all without turning verification off. `lagtrace tls` checks just the certificate, without sending a request.
 
 ## Engineering highlights
 
@@ -116,11 +116,17 @@ You can also download a release archive manually. Verify its SHA-256 digest agai
 lagtrace diagnose https://api.example.com/orders
 lagtrace diagnose --samples 5 https://api.example.com/orders     # cold vs warm connections
 lagtrace diagnose --format json -o report.json https://example.com
+lagtrace tls example.com                                         # certificate and TLS check, no request sent
+lagtrace tls 192.0.2.10:8443 --sni api.example.com               # check one server directly
 ```
 
 In an interactive terminal the waterfall fills in live as each phase completes, then settles into the final report. Pipes, files, `--quiet`, `TERM=dumb` and `--format json` get plain, script-friendly output; `NO_COLOR` keeps the live view without color.
 
 Try every finding locally with the [diagnostic lab](examples/lab/README.md): slow first byte, slow DNS, slow TLS, an expiring certificate, a wrong hostname, a broken IPv6 address and a redirect chain.
+
+## Checking a certificate
+
+`lagtrace tls <host[:port]>` connects, completes a TLS handshake and stops there. It shows whether the certificate is trusted, the chain the server sent, when each certificate expires, and the negotiated TLS version, cipher and ALPN. A certificate that isn't trusted still has its whole chain printed, and the command exits 1, so it works as a check in scripts. If the server asks for a client certificate, the report says so and whether the connection was rejected. Revocation is not checked. The command connects directly and notes when a configured proxy was skipped.
 
 ## Reading the waterfall
 
@@ -136,9 +142,11 @@ Connection and TLS: `--ipv4`, `--ipv6`, `--resolver`, `--connect-to`, `--sni`, `
 
 Global output flags: `--format human|json`, `-o, --output`, `-v, --verbose`, `-q, --quiet`, `--no-color`. `LAGTRACE_*` environment variables mirror them. `NO_COLOR` disables color. Run `lagtrace diagnose --help` for complete flag descriptions.
 
+`lagtrace tls` accepts `--timeout` (10s), `--ipv4`, `--ipv6`, `--resolver`, `--connect-to`, `--sni`, `--cacert`, `--cert`, `--key`, `--insecure` and the global output flags.
+
 ## JSON and exit codes
 
-`lagtrace diagnose --format json <url>` writes one schema v1 document. It includes the method, per-sample hops, phase observations in integer nanoseconds, aggregates, and findings with evidence IDs. The [schema](api/schema/v1.json) is the machine contract; see the [field reference](guide/json-schema.md). `-o report.json` writes with mode `0600` on Unix.
+`lagtrace diagnose --format json <url>` writes one schema v1 document. It includes the method, per-sample hops, phase observations in integer nanoseconds, aggregates, and findings with evidence IDs. The [schema](api/schema/v1.json) is the machine contract; see the [field reference](guide/json-schema.md). `lagtrace tls --format json` has [its own schema](api/schema/tls-v1.json), marked with `"kind": "tls"`. `-o report.json` writes with mode `0600` on Unix.
 
 Exit codes: `0` success, `1` diagnostic failure or status expectation mismatch, `2` invalid input, `3` internal error, `130` interruption. A non-2xx HTTP status alone is evidence and does not cause exit 1. A partial report is emitted on diagnostic failure and interruption.
 

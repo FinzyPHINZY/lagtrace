@@ -10,7 +10,6 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -27,7 +26,6 @@ import (
 	"github.com/FinzyPHINZY/lagtrace/internal/security"
 	"github.com/FinzyPHINZY/lagtrace/internal/ui"
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 )
 
 func newDiagnoseCmd(version string) *cobra.Command {
@@ -231,55 +229,31 @@ func runDiagnose(cmd *cobra.Command, rawTarget, version string) error {
 	spec.ClientCert = clientCert
 	ctx, cancel := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	format, _ := cmd.Flags().GetString("format")
-	if format == "" {
-		format, _ = cmd.Root().PersistentFlags().GetString("format")
-	}
-	verbose, _ := cmd.Root().PersistentFlags().GetBool("verbose")
-	quiet, _ := cmd.Root().PersistentFlags().GetBool("quiet")
-	noColor, _ := cmd.Root().PersistentFlags().GetBool("no-color")
-	outputPath, _ := cmd.Root().PersistentFlags().GetString("output")
-	tty, width := terminalOptions(cmd.OutOrStdout())
-	mode := chooseMode(modeInput{TTY: tty, Term: os.Getenv("TERM"), NoColor: noColor, Quiet: quiet, Format: format, OutputPath: outputPath, Width: width}, true)
+	opts := readOutputOptions(cmd, true)
 	evaluate := func(run *observe.Run) { run.Findings = diagnose.Evaluate(run, run.Target) }
-	if mode == modeLive {
-		run, _, err := runLive(ctx, cancel, spec, cmd.OutOrStdout(), cmd.InOrStdin(), ui.Options{Color: !noColor, Width: width, Verbose: verbose}, redactor, evaluate)
+	if opts.Mode == modeLive {
+		run, _, err := runLive(ctx, cancel, spec, cmd.OutOrStdout(), cmd.InOrStdin(), ui.Options{Color: !opts.NoColor, Width: opts.Width, Verbose: opts.Verbose}, redactor, evaluate)
 		if err != nil {
 			return exitError{code: 3, message: "cannot write report"}
 		}
-		if code := ExitCode(run); code != 0 {
-			return exitError{code: code}
-		}
-		return nil
+		return statusError(run.Status)
 	}
 	run := engine.Run(ctx, spec)
 	evaluate(run)
-	var output []byte
-	var buffer strings.Builder
-	switch {
-	case format == "json":
-		err = report.WriteJSON(&buffer, run, redactor)
-	case mode == modePlain:
-		err = report.WriteHuman(&buffer, run, redactor, report.HumanOptions{Color: tty && !noColor, Bars: tty && width >= 70, Verbose: verbose, Quiet: quiet, Width: width})
-	default:
-		err = report.WriteStyled(&buffer, run, redactor, report.StyledOptions{Color: !noColor, Width: width, Verbose: verbose})
-	}
-	if err != nil {
-		return exitError{code: 3, message: "cannot render report"}
-	}
-	output = []byte(buffer.String())
-	path, _ := cmd.Root().PersistentFlags().GetString("output")
-	if path != "" {
-		if err := writeAtomic(path, output); err != nil {
-			return exitError{code: 3, message: "cannot write report file"}
+	err = opts.write(cmd, func(w io.Writer) error {
+		switch {
+		case opts.Format == "json":
+			return report.WriteJSON(w, run, redactor)
+		case opts.Mode == modePlain:
+			return report.WriteHuman(w, run, redactor, opts.human())
+		default:
+			return report.WriteStyled(w, run, redactor, opts.styled())
 		}
-	} else if _, err := cmd.OutOrStdout().Write(output); err != nil {
-		return exitError{code: 3, message: "cannot write report"}
+	})
+	if err != nil {
+		return err
 	}
-	if code := ExitCode(run); code != 0 {
-		return exitError{code: code}
-	}
-	return nil
+	return statusError(run.Status)
 }
 
 func parseByteSize(raw string) (int64, error) {
@@ -323,46 +297,4 @@ func sensitiveHeader(name string) bool {
 		}
 	}
 	return false
-}
-
-func terminalOptions(w io.Writer) (bool, int) {
-	file, ok := w.(*os.File)
-	if !ok {
-		if wrapped, yes := w.(*outputWriter); yes {
-			file, ok = wrapped.Writer.(*os.File)
-		}
-	}
-	if !ok || !term.IsTerminal(int(file.Fd())) {
-		return false, 0
-	}
-	width, _, err := term.GetSize(int(file.Fd()))
-	if err != nil {
-		width = 80
-	}
-	return true, width
-}
-
-func writeAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	f, err := os.CreateTemp(dir, ".lagtrace-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if err := f.Chmod(0600); err != nil {
-		f.Close()
-		return err
-	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
 }

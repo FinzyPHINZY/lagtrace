@@ -74,25 +74,29 @@ func WriteHuman(w io.Writer, run *observe.Run, redactor *security.Redactor, o Hu
 			writeAttempts(&b, h)
 		}
 	}
-	if len(copyRun.Findings) > 0 {
+	writePlainFindings(&b, copyRun.Findings, o.Quiet)
+	_, err = w.Write(b.Bytes())
+	return err
+}
+
+func writePlainFindings(b *bytes.Buffer, findings []observe.Finding, quiet bool) {
+	if len(findings) > 0 {
 		b.WriteString("\nFindings\n")
-		for _, f := range copyRun.Findings {
-			fmt.Fprintf(&b, "  ● %s [%s · confidence: %s]\n", clean(f.Summary), clean(f.Severity), clean(f.Confidence))
-			if !o.Quiet {
+		for _, f := range findings {
+			fmt.Fprintf(b, "  ● %s [%s · confidence: %s]\n", clean(f.Summary), clean(f.Severity), clean(f.Confidence))
+			if !quiet {
 				if f.Explanation != "" {
-					fmt.Fprintf(&b, "    %s\n", clean(f.Explanation))
+					fmt.Fprintf(b, "    %s\n", clean(f.Explanation))
 				}
 				for _, v := range f.Limitations {
-					fmt.Fprintf(&b, "    Limits: %s\n", clean(v))
+					fmt.Fprintf(b, "    Limits: %s\n", clean(v))
 				}
 			}
 			for _, n := range f.Next {
-				fmt.Fprintf(&b, "    Next: %s\n", clean(n))
+				fmt.Fprintf(b, "    Next: %s\n", clean(n))
 			}
 		}
 	}
-	_, err = w.Write(b.Bytes())
-	return err
 }
 
 func clean(s string) string { return security.EscapeTerminal(s) }
