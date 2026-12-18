@@ -26,6 +26,11 @@ jobs:
         run: sudo ifconfig lo0 alias 127.0.0.2 up
       - shell: bash
         run: make lint test
+      - if: runner.os == 'macOS'
+        name: Build the Apple Silicon release binary
+        run: |
+          CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -o "$RUNNER_TEMP/lagtrace-arm64" ./cmd/lagtrace
+          sh packaging/check-darwin-binary.sh "$RUNNER_TEMP/lagtrace-arm64" arm64
 
   integration:
     runs-on: ubuntu-latest

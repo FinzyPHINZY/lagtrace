@@ -11,12 +11,8 @@ jobs:
   darwin:
     strategy:
       matrix:
-        include:
-          - runner: macos-15-intel
-            arch: amd64
-          - runner: macos-15
-            arch: arm64
-    runs-on: ${{ matrix.runner }}
+        arch: [amd64, arm64]
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -32,7 +28,7 @@ jobs:
           CGO_ENABLED=1 GOOS=darwin GOARCH="$TARGET_ARCH" go build \
             -ldflags "-s -w -X github.com/FinzyPHINZY/lagtrace/internal/cli.Version=$version -X github.com/FinzyPHINZY/lagtrace/internal/cli.Commit=$GITHUB_SHA" \
             -o "prebuilt/lagtrace_darwin_$TARGET_ARCH" ./cmd/lagtrace
-          go version -m "prebuilt/lagtrace_darwin_$TARGET_ARCH" | grep -F 'CGO_ENABLED=1'
+          sh packaging/check-darwin-binary.sh "prebuilt/lagtrace_darwin_$TARGET_ARCH" "$TARGET_ARCH"
       - uses: actions/upload-artifact@v6
         with:
           name: darwin-${{ matrix.arch }}
