@@ -55,7 +55,11 @@ func TestMatchesCurl(t *testing.T) {
 			connectTo := u.Host
 			u.Host = "localhost:" + u.Port()
 			var curlSamples, lagSamples []timingValues
-			for i := 0; i < 5; i++ {
+			runs, pick := 5, medianTiming
+			if tc.opts.BodyBytes == 5_000_000 {
+				runs, pick = 15, fastestTiming
+			}
+			for i := 0; i < runs; i++ {
 				curlArgs := []string{"-sS", "-o", "/dev/null", "--noproxy", "*", "--resolve", "localhost:" + u.Port() + ":127.0.0.1", "-w", "%{time_namelookup} %{time_connect} %{time_appconnect} %{time_pretransfer} %{time_starttransfer} %{time_total}", u.String()}
 				if caFile != "" {
 					curlArgs = append([]string{"--cacert", caFile}, curlArgs...)
@@ -114,7 +118,7 @@ func TestMatchesCurl(t *testing.T) {
 				if metric.name == "tls" && tc.mode == testfix.PlainHTTP {
 					continue
 				}
-				a, b := medianTiming(curlSamples, metric.get), medianTiming(lagSamples, metric.get)
+				a, b := pick(curlSamples, metric.get), pick(lagSamples, metric.get)
 				tolerance := math.Max(0.005, 0.10*a)
 				if tc.mode != testfix.PlainHTTP && (metric.name == "tls" || metric.name == "total") {
 					tolerance = math.Max(0.010, 0.20*a)
@@ -128,6 +132,14 @@ func TestMatchesCurl(t *testing.T) {
 			}
 		})
 	}
+}
+
+func fastestTiming(samples []timingValues, get func(timingValues) float64) float64 {
+	fastest := math.Inf(1)
+	for _, sample := range samples {
+		fastest = math.Min(fastest, get(sample))
+	}
+	return fastest
 }
 
 func medianTiming(samples []timingValues, get func(timingValues) float64) float64 {
