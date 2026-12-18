@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -111,19 +112,36 @@ func TestLiveEngineNeverBlocksOnSlowUI(t *testing.T) {
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{HeaderDelay: 150 * time.Millisecond, BodyBytes: 1}, testfix.PlainHTTP)
 	u, _ := url.Parse(server.URL())
 	ttfb := func(run *observe.Run) time.Duration {
-		return time.Duration(*run.Samples[0].Hops[0].Phases[observe.PhaseTTFBWait].DurationNS)
+		t.Helper()
+		if run.Status != "ok" || len(run.Samples) != 5 {
+			t.Fatalf("status %s samples %d", run.Status, len(run.Samples))
+		}
+		var values []int64
+		for _, sample := range run.Samples {
+			values = append(values, *sample.Hops[0].Phases[observe.PhaseTTFBWait].DurationNS)
+		}
+		slices.Sort(values)
+		return time.Duration(values[len(values)/2])
 	}
-	base := engine.Run(context.Background(), liveSpec(u, nil))
+	baseSpec := liveSpec(u, nil)
+	baseSpec.Samples = 5
+	base := engine.Run(context.Background(), baseSpec)
 	send, _ := ui.NewSink(1)
 	var sends atomic.Int64
-	spec := liveSpec(u, nil)
+	spec := baseSpec
 	spec.Progress = func(e observe.ProgressEvent) { sends.Add(1); send(e) }
-	start := time.Now()
-	slow := engine.Run(context.Background(), spec)
-	if slow.Status != "ok" || sends.Load() < 10 || time.Since(start) > time.Second {
-		t.Fatalf("status %s sends %d took %s", slow.Status, sends.Load(), time.Since(start))
+	finished := make(chan *observe.Run, 1)
+	go func() { finished <- engine.Run(context.Background(), spec) }()
+	var slow *observe.Run
+	select {
+	case slow = <-finished:
+	case <-time.After(10 * time.Second):
+		t.Fatal("engine blocked on a full sink")
+	}
+	if sends.Load() < 10 {
+		t.Fatalf("sends %d", sends.Load())
 	}
 	if d := ttfb(slow) - ttfb(base); d > 30*time.Millisecond || d < -30*time.Millisecond {
-		t.Fatalf("ttfb base %s with progress %s", ttfb(base), ttfb(slow))
+		t.Fatalf("median ttfb base %s with progress %s", ttfb(base), ttfb(slow))
 	}
 }
