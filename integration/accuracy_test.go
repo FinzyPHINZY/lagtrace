@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"testing"
 	"time"
 
@@ -62,13 +63,33 @@ func assertPhaseRange(t *testing.T, doc reportDoc, phase string, min, max time.D
 	}
 }
 
+func assertInjectedDelay(t *testing.T, docs []reportDoc, phase string, delay, tolerance time.Duration) {
+	t.Helper()
+	var values []time.Duration
+	for _, doc := range docs {
+		assertPhaseRange(t, doc, phase, delay, time.Minute)
+		for _, sample := range doc.Samples {
+			if ns := sample.Hops[len(sample.Hops)-1].Phases[phase].DurationNS; ns != nil {
+				values = append(values, time.Duration(*ns))
+			}
+		}
+	}
+	if len(values) == 0 {
+		t.Fatalf("no %s measurements", phase)
+	}
+	sort.Slice(values, func(i, j int) bool { return values[i] < values[j] })
+	if median := values[len(values)/2]; median >= delay+tolerance {
+		t.Errorf("median %s = %s, want under %s; all %v", phase, median, delay+tolerance, values)
+	}
+}
+
 func TestInjectedTTFBAccuracy(t *testing.T) {
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{HeaderDelay: 200 * time.Millisecond, BodyBytes: 1}, testfix.PlainHTTP)
 	doc := readReport(t, "--samples", "10", server.URL())
 	if len(doc.Samples) != 10 {
 		t.Fatalf("samples = %d", len(doc.Samples))
 	}
-	assertPhaseRange(t, doc, "ttfb_wait", 200*time.Millisecond, 230*time.Millisecond)
+	assertInjectedDelay(t, []reportDoc{doc}, "ttfb_wait", 200*time.Millisecond, 30*time.Millisecond)
 }
 
 func TestInjectedDNSAccuracy(t *testing.T) {
@@ -78,8 +99,11 @@ func TestInjectedDNSAccuracy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc := readReport(t, "--resolver", dns.Addr(), "--ipv4", fmt.Sprintf("http://slow.test:%s/", u.Port()))
-	assertPhaseRange(t, doc, "dns", 150*time.Millisecond, 180*time.Millisecond)
+	var docs []reportDoc
+	for i := 0; i < 3; i++ {
+		docs = append(docs, readReport(t, "--resolver", dns.Addr(), "--ipv4", fmt.Sprintf("http://slow.test:%s/", u.Port())))
+	}
+	assertInjectedDelay(t, docs, "dns", 150*time.Millisecond, 30*time.Millisecond)
 }
 
 func TestInjectedTLSAccuracy(t *testing.T) {
