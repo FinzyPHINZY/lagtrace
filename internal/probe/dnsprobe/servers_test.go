@@ -2,6 +2,7 @@ package dnsprobe
 
 import (
 	"net/netip"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -29,7 +30,9 @@ func TestConfiguredServersOnThisMachine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("configured servers: %d", len(servers))
+	if len(servers) == 0 && os.Getenv("CI") != "" {
+		t.Fatal("no configured DNS server found on a CI runner")
+	}
 	for _, server := range servers {
 		if addr, err := netip.ParseAddrPort(server); err != nil || addr.Port() != 53 || strings.HasPrefix(server, "[fec0:0:0:ffff:") {
 			t.Errorf("invalid server %q: %v", server, err)

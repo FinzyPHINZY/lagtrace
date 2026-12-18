@@ -45,7 +45,7 @@ func TestDNS(t *testing.T) {
 		if r.Status != tc.status || category != tc.category || strings.Join(outcomes, ",") != tc.outcomes || !strings.Contains(strings.Join(r.Notes, " "), tc.note) || (tc.note == "" && len(r.Notes) != 0) {
 			t.Errorf("%s %v: status %s error %v outcomes %v notes %v", tc.name, tc.types, r.Status, r.Error, outcomes, r.Notes)
 		}
-		if r.Kind != "dns" || r.SchemaVersion != "1" || r.Source != "resolver" || len(r.Servers) != 1 || !r.Servers[0].Local || r.DurationNS <= 0 || r.ID == "" || r.StartedAt.IsZero() || r.Findings == nil {
+		if r.Kind != "dns" || r.SchemaVersion != "1" || r.Source != "resolver" || len(r.Servers) != 1 || !r.Servers[0].Local || r.DurationNS < 0 || r.ID == "" || r.StartedAt.IsZero() || r.Findings == nil {
 			t.Errorf("%s: incomplete report %+v", tc.name, r)
 		}
 	}

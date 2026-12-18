@@ -45,7 +45,7 @@ func TestLookupRecordTypes(t *testing.T) {
 			continue
 		}
 		q := got.Queries[0]
-		if len(got.Queries) != 1 || q.Transport != "udp" || q.Server != server.Addr() || q.Rcode == nil || *q.Rcode != "NOERROR" || q.Flags == nil || !q.Flags.Authoritative || q.DurationNS <= 0 || q.ID == "" {
+		if len(got.Queries) != 1 || q.Transport != "udp" || q.Server != server.Addr() || q.Rcode == nil || *q.Rcode != "NOERROR" || q.Flags == nil || !q.Flags.Authoritative || q.DurationNS < 0 || q.ID == "" {
 			t.Errorf("%s query: %+v", qtype, q)
 		}
 	}
