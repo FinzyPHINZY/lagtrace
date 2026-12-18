@@ -6,7 +6,11 @@ func ExitCode(run *observe.Run) int {
 	if run == nil {
 		return 3
 	}
-	switch run.Status {
+	return exitCodeForStatus(run.Status)
+}
+
+func exitCodeForStatus(status string) int {
+	switch status {
 	case "ok":
 		return 0
 	case "interrupted":
