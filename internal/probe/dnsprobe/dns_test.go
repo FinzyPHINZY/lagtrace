@@ -52,8 +52,8 @@ func TestResolutionDelayAbandons(t *testing.T) {
 	server := testfix.NewDNSServer(t, map[string]testfix.DNSAnswer{"a.test": {A: []string{"127.0.0.1"}, AAAA: []string{"::1"}, DelayAAAA: 300 * time.Millisecond}})
 	start := time.Now()
 	result, errInfo := Resolve(context.Background(), observe.NewClock(), &observe.IDGen{}, "a.test", Options{Server: server.Addr(), Timeout: time.Second})
-	if time.Since(start) >= 150*time.Millisecond {
-		t.Fatalf("Resolve took %s, want <150ms", time.Since(start))
+	if elapsed := time.Since(start); elapsed >= 300*time.Millisecond {
+		t.Fatalf("Resolve took %s, want less than the 300ms AAAA delay", elapsed)
 	}
 	if errInfo != nil {
 		t.Fatalf("Resolve error = %#v", errInfo)

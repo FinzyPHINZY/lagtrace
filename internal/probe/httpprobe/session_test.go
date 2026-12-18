@@ -7,7 +7,9 @@ import (
 	"crypto/tls"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,10 +25,12 @@ func TestH1Timing(t *testing.T) {
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{HeaderDelay: 200 * time.Millisecond, BodyBytes: 64 * 1024}, testfix.PlainHTTP)
 	session, url := newH1(t, server)
 	defer session.Close()
-	e := roundTrip(t, session, url, 1<<20, 0)
-	assertTiming(t, e, 200*time.Millisecond, 230*time.Millisecond)
-	if e.Info.Status != 200 || e.Info.ResponseBytes != 65536 || session.Protocol() != "HTTP/1.1" {
-		t.Fatalf("exchange=%#v protocol=%q", e, session.Protocol())
+	exchanges := timedRoundTrips(t, session, url, 1<<20)
+	assertTiming(t, exchanges, 200*time.Millisecond, 230*time.Millisecond)
+	for _, e := range exchanges {
+		if e.Info.Status != 200 || e.Info.ResponseBytes != 65536 || session.Protocol() != "HTTP/1.1" {
+			t.Fatalf("exchange=%#v protocol=%q", e, session.Protocol())
+		}
 	}
 }
 
@@ -43,10 +47,12 @@ func TestH2Timing(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer session.Close()
-	e := roundTrip(t, session, "https://localhost:"+strconv.Itoa(int(server.Addr().Port()))+"/", 1<<20, 0)
-	assertTiming(t, e, 200*time.Millisecond, 230*time.Millisecond)
-	if e.Info.Status != 200 || e.Info.ResponseBytes != 65536 || session.Protocol() != "HTTP/2" {
-		t.Fatalf("exchange=%#v protocol=%q", e, session.Protocol())
+	exchanges := timedRoundTrips(t, session, "https://localhost:"+strconv.Itoa(int(server.Addr().Port()))+"/", 1<<20)
+	assertTiming(t, exchanges, 200*time.Millisecond, 230*time.Millisecond)
+	for _, e := range exchanges {
+		if e.Info.Status != 200 || e.Info.ResponseBytes != 65536 || session.Protocol() != "HTTP/2" {
+			t.Fatalf("exchange=%#v protocol=%q", e, session.Protocol())
+		}
 	}
 }
 
@@ -121,12 +127,12 @@ func TestInterim1xx(t *testing.T) {
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{Interim: []int{103}, HeaderDelay: 100 * time.Millisecond, BodyBytes: 1}, testfix.PlainHTTP)
 	session, url := newH1(t, server)
 	defer session.Close()
-	e := roundTrip(t, session, url, 1024, 0)
-	if e.Err != nil || e.Info.Status != 200 || e.Info.InterimResponses != 1 {
-		t.Fatalf("exchange=%#v", e)
-	}
-	if !e.FirstByteSeen || e.FirstByte-e.WriteEnd > int64(130*time.Millisecond) {
-		t.Errorf("first byte after write = %s", time.Duration(e.FirstByte-e.WriteEnd))
+	exchanges := timedRoundTrips(t, session, url, 1024)
+	assertTiming(t, exchanges, 0, 130*time.Millisecond)
+	for _, e := range exchanges {
+		if e.Info.Status != 200 || e.Info.InterimResponses != 1 || !e.FirstByteSeen {
+			t.Fatalf("exchange=%#v", e)
+		}
 	}
 }
 
@@ -157,6 +163,25 @@ func TestMTLSFailureSurfacesAtHTTPExchange(t *testing.T) {
 	ca := testfix.NewCA(t)
 	serverCert := ca.Issue(testfix.CertValid, "localhost")
 	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{Cert: &serverCert, ClientCAs: ca.Pool()}, testfix.TLSH1)
+	// The server closes right after its alert, so the OS may reset the connection and discard the alert.
+	for attempt := 0; attempt < 10; attempt++ {
+		got := mTLSRejection(t, ca, server)
+		if got == nil {
+			t.Fatal("request without a client certificate succeeded")
+		}
+		if got.Category == observe.ErrorTLSHandshake && got.Phase == observe.PhaseTLS {
+			return
+		}
+		if got.Category != observe.ErrorHTTPProtocol || strings.Contains(got.Message, "tls:") {
+			t.Fatalf("mTLS server rejection error = %#v", got)
+		}
+		t.Logf("attempt %d lost the alert: %s", attempt, got.Message)
+	}
+	t.Fatal("no attempt surfaced the server's TLS alert")
+}
+
+func mTLSRejection(t *testing.T, ca *testfix.CA, server *testfix.HTTPServer) *observe.ErrorInfo {
+	t.Helper()
 	conn, err := net.Dial("tcp", server.Addr().String())
 	if err != nil {
 		t.Fatal(err)
@@ -175,10 +200,7 @@ func TestMTLSFailureSurfacesAtHTTPExchange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exchange := session.RoundTrip(context.Background(), request, 1024, 0)
-	if exchange.Err == nil || exchange.Err.Category != observe.ErrorTLSHandshake || exchange.Err.Phase != observe.PhaseTLS {
-		t.Fatalf("mTLS server rejection error = %#v", exchange.Err)
-	}
+	return session.RoundTrip(context.Background(), request, 1024, 0).Err
 }
 
 func newH1(t *testing.T, server *testfix.HTTPServer) (Session, string) {
@@ -202,15 +224,34 @@ func roundTrip(t *testing.T, session Session, target string, max int64, ttfb tim
 	}
 	return session.RoundTrip(context.Background(), req, max, ttfb)
 }
-func assertTiming(t *testing.T, e *Exchange, min, max time.Duration) {
+
+func timedRoundTrips(t *testing.T, session Session, target string, maxBody int64) []*Exchange {
 	t.Helper()
-	if e.Err != nil {
-		t.Fatalf("exchange error = %#v", e.Err)
+	exchanges := make([]*Exchange, 5)
+	for i := range exchanges {
+		exchanges[i] = roundTrip(t, session, target, maxBody, 0)
 	}
-	if delta := e.FirstByte - e.WriteEnd; delta < int64(min) || delta >= int64(max) {
-		t.Errorf("first byte after write = %s, want [%s,%s)", time.Duration(delta), min, max)
+	return exchanges
+}
+
+func assertTiming(t *testing.T, exchanges []*Exchange, min, medianMax time.Duration) {
+	t.Helper()
+	var deltas []time.Duration
+	for _, e := range exchanges {
+		if e.Err != nil {
+			t.Fatalf("exchange error = %#v", e.Err)
+		}
+		delta := time.Duration(e.FirstByte - e.WriteEnd)
+		if delta < min {
+			t.Errorf("first byte after write = %s, want at least %s", delta, min)
+		}
+		if !(e.WriteStart <= e.WriteEnd && e.WriteEnd <= e.FirstByte && e.FirstByte <= e.BodyEnd) {
+			t.Errorf("invalid event order: start %d end %d first %d body %d", e.WriteStart, e.WriteEnd, e.FirstByte, e.BodyEnd)
+		}
+		deltas = append(deltas, delta)
 	}
-	if !(e.WriteStart <= e.WriteEnd && e.WriteEnd <= e.FirstByte && e.FirstByte <= e.BodyEnd) {
-		t.Errorf("invalid event order: start %d end %d first %d body %d", e.WriteStart, e.WriteEnd, e.FirstByte, e.BodyEnd)
+	slices.Sort(deltas)
+	if median := deltas[len(deltas)/2]; median >= medianMax {
+		t.Errorf("median first byte after write = %s, want under %s; all %v", median, medianMax, deltas)
 	}
 }

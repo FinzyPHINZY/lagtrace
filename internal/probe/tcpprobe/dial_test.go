@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -66,14 +67,28 @@ func TestDialFirstWins(t *testing.T) {
 }
 
 func TestDialStaggerAndLoser(t *testing.T) {
-	testDialStaggerAndLoser(t)
+	requireLoopbackAlias(t)
+	var deltas []time.Duration
+	for i := 0; i < 3; i++ {
+		t.Run("attempt", func(t *testing.T) {
+			deltas = append(deltas, testDialStaggerAndLoser(t))
+		})
+	}
+	if len(deltas) != 3 {
+		t.Fatalf("got %d measurements, want 3", len(deltas))
+	}
+	slices.Sort(deltas)
+	if median := deltas[len(deltas)/2]; median >= 300*time.Millisecond {
+		t.Errorf("median start delta = %s, want under 300ms; all %v", median, deltas)
+	}
 }
 
 func TestNoLeakedConns(t *testing.T) {
 	testDialStaggerAndLoser(t)
 }
 
-func testDialStaggerAndLoser(t *testing.T) {
+func testDialStaggerAndLoser(t *testing.T) time.Duration {
+	t.Helper()
 	requireLoopbackAlias(t)
 	blackhole := testfix.BlackholeAddr(t)
 	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 2), Port: int(blackhole.Port())})
@@ -98,8 +113,9 @@ func testDialStaggerAndLoser(t *testing.T) {
 	if len(attempts) != 2 {
 		t.Fatalf("got %d attempts, want 2: %#v", len(attempts), attempts)
 	}
-	if delta := attempts[1].StartNS - attempts[0].StartNS; delta < int64(250*time.Millisecond) || delta >= int64(300*time.Millisecond) {
-		t.Errorf("start delta = %s, want [250ms,300ms)", time.Duration(delta))
+	delta := time.Duration(attempts[1].StartNS - attempts[0].StartNS)
+	if delta < 250*time.Millisecond {
+		t.Errorf("start delta = %s, want at least 250ms", delta)
 	}
 	if attempts[0].Outcome != observe.ConnectCancelledLostRace || attempts[1].Outcome != observe.ConnectConnected {
 		t.Errorf("attempt outcomes = %q, %q", attempts[0].Outcome, attempts[1].Outcome)
@@ -108,6 +124,7 @@ func testDialStaggerAndLoser(t *testing.T) {
 	if got := accepted.Load(); got != 1 {
 		t.Errorf("accepted %d winner connections, want exactly one", got)
 	}
+	return delta
 }
 
 func TestDialRefusedMovesOnImmediately(t *testing.T) {

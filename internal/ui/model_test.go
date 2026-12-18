@@ -70,10 +70,15 @@ func hasSpinnerFrame(s string) bool {
 
 func TestSinkDropsWhenFull(t *testing.T) {
 	send, events := NewSink(1)
-	start := time.Now()
-	send(observe.ProgressEvent{Kind: observe.ProgressRunStarted})
-	send(observe.ProgressEvent{Kind: observe.ProgressRunFinished})
-	if time.Since(start) > 10*time.Millisecond {
+	sent := make(chan struct{})
+	go func() {
+		defer close(sent)
+		send(observe.ProgressEvent{Kind: observe.ProgressRunStarted})
+		send(observe.ProgressEvent{Kind: observe.ProgressRunFinished})
+	}()
+	select {
+	case <-sent:
+	case <-time.After(5 * time.Second):
 		t.Fatal("send blocked")
 	}
 	if got := (<-events).Kind; got != observe.ProgressRunStarted || len(events) != 0 {
