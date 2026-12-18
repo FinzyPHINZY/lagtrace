@@ -1,0 +1,492 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/FinzyPHINZY/lagtrace/api/schema/dns-v1.json",
+  "title": "lagtrace dns report schema v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "tool",
+    "id",
+    "started_at",
+    "duration_ns",
+    "target",
+    "name",
+    "status",
+    "source",
+    "vantage",
+    "servers",
+    "lookups",
+    "notes",
+    "error",
+    "findings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "kind": {
+      "const": "dns"
+    },
+    "tool": {
+      "$ref": "#/$defs/tool"
+    },
+    "id": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "duration_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "target": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "failed",
+        "interrupted"
+      ]
+    },
+    "source": {
+      "enum": [
+        "configured",
+        "resolver"
+      ]
+    },
+    "vantage": {
+      "$ref": "#/$defs/vantage"
+    },
+    "servers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/server"
+      }
+    },
+    "lookups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/lookup"
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/error"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    }
+  },
+  "$defs": {
+    "phase": {
+      "enum": [
+        "dns"
+      ]
+    },
+    "errorCategory": {
+      "enum": [
+        "dns_nxdomain",
+        "dns_servfail",
+        "dns_timeout",
+        "dns_failure",
+        "dns_no_records",
+        "cancelled",
+        "internal"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "phase",
+        "message"
+      ],
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/errorCategory"
+        },
+        "phase": {
+          "$ref": "#/$defs/phase"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "commit",
+        "go"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "go": {
+          "type": "string"
+        }
+      }
+    },
+    "vantage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os",
+        "arch",
+        "hostname_hash"
+      ],
+      "properties": {
+        "os": {
+          "type": "string"
+        },
+        "arch": {
+          "type": "string"
+        },
+        "hostname_hash": {
+          "type": "string"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "rule_id",
+        "rule_version",
+        "severity",
+        "confidence",
+        "summary",
+        "explanation",
+        "evidence",
+        "limitations",
+        "next"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "next": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type",
+        "ttl",
+        "value"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "ttl": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "value": {
+          "type": "string"
+        }
+      }
+    },
+    "flags": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authoritative",
+        "recursion_available",
+        "authenticated_data"
+      ],
+      "properties": {
+        "authoritative": {
+          "type": "boolean"
+        },
+        "recursion_available": {
+          "type": "boolean"
+        },
+        "authenticated_data": {
+          "type": "boolean"
+        }
+      }
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "address",
+        "local"
+      ],
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "local": {
+          "type": "boolean"
+        }
+      }
+    },
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "type",
+        "server",
+        "transport",
+        "truncated",
+        "start_ns",
+        "duration_ns",
+        "rcode",
+        "flags",
+        "answer",
+        "authority",
+        "additional",
+        "error"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "A",
+            "AAAA",
+            "CNAME",
+            "MX",
+            "TXT",
+            "NS",
+            "SOA",
+            "PTR",
+            "SRV",
+            "CAA"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "transport": {
+          "enum": [
+            "udp",
+            "tcp"
+          ]
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "start_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duration_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rcode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flags": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/flags"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "answer": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "authority": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "additional": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/error"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "lookup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "server",
+        "outcome",
+        "cname_chain",
+        "records",
+        "queries",
+        "error"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "A",
+            "AAAA",
+            "CNAME",
+            "MX",
+            "TXT",
+            "NS",
+            "SOA",
+            "PTR",
+            "SRV",
+            "CAA"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "answered",
+            "no_records",
+            "nxdomain",
+            "servfail",
+            "refused",
+            "no_response",
+            "tcp_failed",
+            "cname_loop",
+            "cancelled",
+            "failed"
+          ]
+        },
+        "cname_chain": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "queries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/query"
+          }
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/error"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

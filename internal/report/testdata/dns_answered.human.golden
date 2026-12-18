@@ -1,0 +1,6 @@
+www.example.test · asked 127.0.0.53 (system DNS server, local cache or forwarder)
+
+  CNAME  www.example.test → example.test   TTL 5m
+  A      203.0.113.7                       TTL 5m            12 ms
+         203.0.113.8                       TTL 1h 1m 40s
+  AAAA   no records                                          14 ms

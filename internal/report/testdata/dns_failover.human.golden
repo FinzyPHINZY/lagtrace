@@ -1,0 +1,15 @@
+www.example.test · asked 10.0.0.1, then 10.0.0.2:5353 (system DNS servers)
+
+  CNAME  www.example.test → example.test   TTL 5m
+  A      203.0.113.7                       TTL 5m          2512 ms over TCP
+         203.0.113.8                       TTL 1h 1m 40s
+
+Queries
+  10.0.0.1  A  www.example.test  no response in 2500 ms
+  10.0.0.2:5353  A  www.example.test  NOERROR in 12 ms
+
+Findings
+  ● DNS server 10.0.0.1 did not respond [warning · confidence: high]
+    No answer arrived.
+    Limits: Each server is asked once.
+    Next: lagtrace dns www.example.test --resolver <another server>

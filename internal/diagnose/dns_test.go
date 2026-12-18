@@ -71,3 +71,18 @@ func TestEvaluateDNS(t *testing.T) {
 		t.Error("nil report returns nil findings")
 	}
 }
+
+func TestEvaluateDNSNextCommandRepeatsTheLookup(t *testing.T) {
+	failed := func(qtype string) observe.DNSLookup {
+		return observe.DNSLookup{Type: qtype, Outcome: "no_response", Queries: []observe.DNSMessage{dnsQuery("q1", "10.0.0.1:53", "", 10)}}
+	}
+	mx := dnsReport(failed("MX"), failed("TXT"))
+	if got := EvaluateDNS(mx)[0].Next[0]; got != "lagtrace dns www.example.test --type MX,TXT --resolver <another server>" {
+		t.Errorf("next = %q", got)
+	}
+	reverse := dnsReport(failed("PTR"))
+	reverse.Target, reverse.Name = "192.0.2.1", "1.2.0.192.in-addr.arpa"
+	if got := EvaluateDNS(reverse)[0].Next[0]; got != "lagtrace dns --reverse 192.0.2.1 --resolver <another server>" {
+		t.Errorf("next = %q", got)
+	}
+}

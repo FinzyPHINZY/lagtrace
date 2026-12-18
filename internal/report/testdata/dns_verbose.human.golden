@@ -1,0 +1,15 @@
+www.example.test · asked 127.0.0.53 (system DNS server, local cache or forwarder)
+
+  CNAME  www.example.test → example.test   TTL 5m
+  A      203.0.113.7                       TTL 5m            12 ms
+         203.0.113.8                       TTL 1h 1m 40s
+  AAAA   no records                                          14 ms
+
+Queries
+  127.0.0.53  A  www.example.test  NOERROR in 12 ms over UDP · recursion available
+    answer     www.example.test CNAME example.test  TTL 5m
+    answer     example.test A 203.0.113.7  TTL 5m
+    answer     example.test A 203.0.113.8  TTL 1h 1m 40s
+  127.0.0.53  AAAA  www.example.test  NOERROR in 14 ms over UDP · recursion available
+    answer     www.example.test CNAME example.test  TTL 5m
+    authority  example.test SOA ns1.example.test. admin.example.test. 7 3600 600 86400 60  TTL 1m

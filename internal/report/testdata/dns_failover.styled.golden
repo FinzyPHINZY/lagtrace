@@ -1,0 +1,16 @@
+[1mwww.example.test[0m · asked 10.0.0.1, then 10.0.0.2:5353 (system DNS servers)
+
+  [2mCNAME [0m www.example.test → example.test   [2mTTL 5m[0m
+  [2mA     [0m 203.0.113.7                       [2mTTL 5m[0m          2512 ms over TCP
+  [2m      [0m 203.0.113.8                       [2mTTL 1h 1m 40s[0m
+
+Queries
+  10.0.0.1  A  www.example.test  no response in 2500 ms
+  10.0.0.2:5353  A  www.example.test  NOERROR in 12 ms
+
+[2m╭ Findings ────────────────────────────────────────────────────────────────────────────╮[0m
+[2m│[0m [33m▲ warning[0m  DNS server 10.0.0.1 did not respond[2m  · high[0m                               [2m│[0m
+[2m│[0m   No answer arrived.                                                                 [2m│[0m
+[2m│[0m   [2mLimits: Each server is asked once.[0m                                                 [2m│[0m
+[2m│[0m   Next: lagtrace dns www.example.test --resolver <another server>                    [2m│[0m
+[2m╰──────────────────────────────────────────────────────────────────────────────────────╯[0m

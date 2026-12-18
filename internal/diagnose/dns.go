@@ -16,6 +16,7 @@ func EvaluateDNS(report *observe.DNSReport) []observe.Finding {
 		return findings
 	}
 	command := "lagtrace dns " + report.Target
+	repeat := repeatCommand(report)
 	index := map[string]int{}
 	add := func(key, rule, severity, confidence, summary, explanation, limit, next string, evidence ...string) {
 		if i, ok := index[key]; ok {
@@ -42,7 +43,7 @@ func EvaluateDNS(report *observe.DNSReport) []observe.Finding {
 			if failed {
 				severity = "error"
 			}
-			another := command + " --resolver <another server>"
+			another := repeat + " --resolver <another server>"
 			switch {
 			case lookup.Outcome == "cancelled" && i == len(lookup.Queries)-1:
 			case q.Rcode != nil && *q.Rcode != "NOERROR" && *q.Rcode != "NXDOMAIN":
@@ -72,7 +73,7 @@ func EvaluateDNS(report *observe.DNSReport) []observe.Finding {
 				name = lookup.CNAMEChain[n-1].Value
 				explanation = fmt.Sprintf("%s is an alias that leads to this name, and the server answered NXDOMAIN for it.", report.Name)
 			}
-			add("missing "+server+name, "dns.name_not_found", "error", "high", fmt.Sprintf("DNS server %s says %s does not exist", server, name), explanation, "This is one server's answer. A recently created name can stay missing until cached answers expire.", command+" --resolver <another server>", last.ID)
+			add("missing "+server+name, "dns.name_not_found", "error", "high", fmt.Sprintf("DNS server %s says %s does not exist", server, name), explanation, "This is one server's answer. A recently created name can stay missing until cached answers expire.", repeat+" --resolver <another server>", last.ID)
 		case "cname_loop":
 			add("loop "+server, "dns.cname_loop", "error", "high", "The CNAME records never reach an answer", "Each alias points to another alias, in a loop or a chain of more than 16.", "The records are as this server returned them, possibly from its cache.", command+" --type CNAME", last.ID)
 		case "no_records":
@@ -84,7 +85,7 @@ func EvaluateDNS(report *observe.DNSReport) []observe.Finding {
 		add("empty", "dns.no_records", "info", "high", fmt.Sprintf("%s has no %s records", report.Name, strings.Join(emptyTypes, " or ")), "The server answered without an error, but had no records of the requested types.", "The name may still have records of other types.", command+" --type A,AAAA,CNAME,MX,TXT,NS", emptyEvidence...)
 	}
 	if slowest != nil {
-		add("slow", "dns.slow", "warning", "medium", fmt.Sprintf("DNS server %s took %s to answer", serverName(slowest.Server), fmtMS(slowest.DurationNS)), "The answer took at least 200 ms.", "This is one query. A cached answer is usually much faster.", command, slowest.ID)
+		add("slow", "dns.slow", "warning", "medium", fmt.Sprintf("DNS server %s took %s to answer", serverName(slowest.Server), fmtMS(slowest.DurationNS)), "The answer took at least 200 ms.", "This is one query. A cached answer is usually much faster.", repeat, slowest.ID)
 	}
 
 	sort.SliceStable(findings, func(i, j int) bool {
@@ -98,6 +99,21 @@ func EvaluateDNS(report *observe.DNSReport) []observe.Finding {
 		findings[i].ID = fmt.Sprintf("fnd_%d", i+1)
 	}
 	return findings
+}
+
+func repeatCommand(report *observe.DNSReport) string {
+	if report.Target != report.Name && strings.HasSuffix(report.Name, ".arpa") {
+		return "lagtrace dns --reverse " + report.Target
+	}
+	var types []string
+	for _, lookup := range report.Lookups {
+		types = append(types, lookup.Type)
+	}
+	command := "lagtrace dns " + report.Target
+	if list := strings.Join(types, ","); list != "" && list != "A" && list != "AAAA" && list != "A,AAAA" {
+		command += " --type " + list
+	}
+	return command
 }
 
 func serverName(server string) string {
