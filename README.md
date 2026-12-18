@@ -117,6 +117,7 @@ lagtrace diagnose https://api.example.com/orders
 lagtrace diagnose --samples 5 https://api.example.com/orders     # cold vs warm connections
 lagtrace diagnose --format json -o report.json https://example.com
 lagtrace dns example.com --type MX,TXT                           # DNS records, and which server answered
+lagtrace dns example.com --compare-resolvers 1.1.1.1,8.8.8.8     # do two resolvers agree?
 lagtrace tls example.com                                         # certificate and TLS check, no request sent
 lagtrace tls 192.0.2.10:8443 --sni api.example.com               # check one server directly
 ```
@@ -129,7 +130,11 @@ Try every finding locally with the [diagnostic lab](examples/lab/README.md): slo
 
 `lagtrace dns <name>` asks the DNS servers configured on this computer directly. It shows the records, their TTLs, any CNAME chain, how long the answer took and which server gave it. It tells "this name does not exist" apart from "the server failed" and "nothing answered", because only the first says anything about the name. If the first server fails, it tries the next and shows both.
 
-Use `--type` for other records (A, AAAA, CNAME, MX, TXT, NS, SOA, PTR, SRV, CAA), `--reverse` to look up the name of an IP address, and `--resolver` to ask a specific server. The command exits 1 when no requested record is found. It asks DNS only: the hosts file and search domains are not used, and neither are per-domain VPN resolvers on macOS or split-DNS rules on Windows.
+Use `--type` for other records (A, AAAA, CNAME, MX, TXT, NS, SOA, PTR, SRV, CAA), `--reverse` to look up the name of an IP address, and `--resolver` to ask a specific server. The command exits 1 when no requested record is found.
+
+`--compare-resolvers` asks 2 to 5 servers at once and shows the answers side by side. Different addresses alone are reported as information, because CDNs do that on purpose. A server that has no answer where another does is a warning, and the command exits 1 if any server failed.
+
+The DNS queries skip the hosts file, search domains, per-domain VPN resolvers on macOS and split-DNS rules on Windows, while apps may use them. So for address lookups, lagtrace also runs this computer's normal lookup and warns if one side fails or the two share no address. On Linux, release builds do that lookup in Go: it reads the hosts file, but not other name services such as mDNS or LDAP.
 
 ## Checking a certificate
 
@@ -149,7 +154,7 @@ Connection and TLS: `--ipv4`, `--ipv6`, `--resolver`, `--connect-to`, `--sni`, `
 
 Global output flags: `--format human|json`, `-o, --output`, `-v, --verbose`, `-q, --quiet`, `--no-color`. `LAGTRACE_*` environment variables mirror them. `NO_COLOR` disables color. Run `lagtrace diagnose --help` for complete flag descriptions.
 
-`lagtrace dns` accepts `--type` (A,AAAA), `--reverse`, `--resolver`, `--timeout` (5s) and the global output flags.
+`lagtrace dns` accepts `--type` (A,AAAA), `--reverse`, `--resolver`, `--compare-resolvers`, `--timeout` (5s) and the global output flags.
 
 `lagtrace tls` accepts `--timeout` (10s), `--ipv4`, `--ipv6`, `--resolver`, `--connect-to`, `--sni`, `--cacert`, `--cert`, `--key`, `--insecure` and the global output flags.
 

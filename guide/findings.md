@@ -23,6 +23,8 @@ Findings are evidence summaries, not root-cause claims. Each has a stable `rule_
 | `dns.no_response` | `lagtrace dns` only: no answer arrived, or the TCP retry of a truncated answer failed; a warning if another server answered | Says nothing about the name. Each server is asked once, so a lost packet looks the same. |
 | `dns.no_records` | `lagtrace dns` only: the name exists but has none of the requested types | Try other types with `--type`. |
 | `dns.cname_loop` | `lagtrace dns` only: the CNAME chain loops or is longer than 16 records | Check each alias with `--type CNAME`. |
+| `dns.system_differs` | `lagtrace dns` only: the computer's normal lookup and the DNS server share no address, or only one of them found any | Check the hosts file, VPN and search domains. The finding doesn't show which one is the cause. |
+| `dns.resolvers_disagree` | `lagtrace dns --compare-resolvers` only: a warning if one resolver has records and another doesn't, or their errors differ; information if only the records differ | Different addresses are normal for CDNs. TTLs are ignored, and a server that didn't answer is left out. |
 | `conn.failed` | No TCP attempt connected | Distinguish refusal, timeout and unreachable evidence; inspect firewall and listener. |
 | `dns.failed` | DNS returned no usable address or failed | Check resolver path and response category before changing records. |
 | `http.status` | Final HTTP status is outside 2xx/3xx | A non-2xx status alone does not fail the run. Set `--expect-status` for an assertion. |
