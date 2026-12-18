@@ -35,22 +35,20 @@ That last point is the core design principle: **lagtrace separates observed fact
 Here is a real run against the local slow-server lab included in this repository:
 
 ```text
-$ lagtrace diagnose --insecure https://127.0.0.1:18081/
+$ lagtrace diagnose --cacert examples/lab/bin/ca.pem https://127.0.0.1:18081/
 GET https://127.0.0.1:18081/ → 200 OK · HTTP/2.0 · 127.0.0.1:18081 (IPv4)
-!! TLS verification disabled (--insecure)
 
   DNS lookup                —
-  TCP connect          204 µs
+  TCP connect          494 µs
   Proxy CONNECT             —
-  TLS handshake         16 ms  TLS 1.3 · h2 · cert valid 364 days
-  Request write         17 ms
-  Wait (first byte)   1203 ms
-  Body download         83 µs  2 bytes
+  TLS handshake          8 ms  TLS 1.3 · h2 · cert valid 364 days
+  Request write        310 µs
+  Wait (first byte)   1202 ms
+  Body download        127 µs  2 bytes
   ─────────────────────────
-  Total               1219 ms
+  Total               1211 ms
 
 Findings
-  ● The --insecure option was enabled [warning · confidence: high]
   ● Waiting for first byte dominates (99% of total) [warning · confidence: high]
 ```
 

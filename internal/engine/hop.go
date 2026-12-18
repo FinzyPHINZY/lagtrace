@@ -222,7 +222,9 @@ func runHTTP(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec R
 		req.ContentLength = int64(len(spec.Body))
 	}
 	ex := sess.RoundTrip(spec.httpPhaseContext(ctx, hop.ID), req, spec.MaxBody, spec.TTFBTimeout)
-	hop.HTTP = &ex.Info
+	if ex.Info.Status != 0 {
+		hop.HTTP = &ex.Info
+	}
 	hop.Reused = hop.Reused || ex.Reused
 	hop.Error = ex.Err
 	if ex.WriteDone {
