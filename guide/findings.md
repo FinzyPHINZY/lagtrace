@@ -18,6 +18,11 @@ Findings are evidence summaries, not root-cause claims. Each has a stable `rule_
 | `tls.verify_failed` | Trust or hostname verification failed with verification enabled | Shows the local trust context. Check SANs and CA configuration. |
 | `tls.insecure` | `--insecure` enabled on a TLS hop | Trust and hostname checks did not gate the request. Rerun with verification enabled. |
 | `tls.client_cert_requested` | `lagtrace tls` only: the server asked for a client certificate; error severity if it then rejected or closed the connection | A server can also check the certificate later, when it receives a request. Rerun with `--cert` and `--key`. |
+| `dns.name_not_found` | `lagtrace dns` only: the server answered NXDOMAIN | One server's answer. A new name can stay missing until cached answers expire. |
+| `dns.server_failure` | `lagtrace dns` only: the server answered SERVFAIL, REFUSED or another error; a warning if another server answered | The name itself may be fine. Ask another server with `--resolver`. |
+| `dns.no_response` | `lagtrace dns` only: no answer arrived, or the TCP retry of a truncated answer failed; a warning if another server answered | Says nothing about the name. Each server is asked once, so a lost packet looks the same. |
+| `dns.no_records` | `lagtrace dns` only: the name exists but has none of the requested types | Try other types with `--type`. |
+| `dns.cname_loop` | `lagtrace dns` only: the CNAME chain loops or is longer than 16 records | Check each alias with `--type CNAME`. |
 | `conn.failed` | No TCP attempt connected | Distinguish refusal, timeout and unreachable evidence; inspect firewall and listener. |
 | `dns.failed` | DNS returned no usable address or failed | Check resolver path and response category before changing records. |
 | `http.status` | Final HTTP status is outside 2xx/3xx | A non-2xx status alone does not fail the run. Set `--expect-status` for an assertion. |

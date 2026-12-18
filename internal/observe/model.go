@@ -68,6 +68,7 @@ const (
 	ErrorDNSTimeout           ErrorCategory = "dns_timeout"
 	ErrorDNSNoAddress         ErrorCategory = "dns_no_address"
 	ErrorDNSFailure           ErrorCategory = "dns_failure"
+	ErrorDNSNoRecords         ErrorCategory = "dns_no_records"
 	ErrorConnectRefused       ErrorCategory = "connect_refused"
 	ErrorConnectTimeout       ErrorCategory = "connect_timeout"
 	ErrorConnectUnreachable   ErrorCategory = "connect_unreachable"

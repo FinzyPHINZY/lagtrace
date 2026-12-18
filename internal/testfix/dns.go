@@ -18,6 +18,9 @@ type DNSAnswer struct {
 	DelayA    time.Duration
 	DelayAAAA time.Duration
 	Truncate  bool
+	Drop      bool
+	Records   []string
+	RcodeFor  map[uint16]int
 }
 
 type DNSServer struct{ addr string }
@@ -59,7 +62,13 @@ func NewDNSServer(t *testing.T, zone map[string]DNSAnswer) *DNSServer {
 				if !wait(ctx, delay) {
 					return
 				}
+				if answer.Drop {
+					return
+				}
 				resp.Rcode = answer.Rcode
+				if code, ok := answer.RcodeFor[q.Qtype]; ok {
+					resp.Rcode = code
+				}
 				resp.Truncated = answer.Truncate && w.LocalAddr().Network() == "udp"
 				if !resp.Truncated && resp.Rcode == dns.RcodeSuccess {
 					resp.Answer = dnsRecords(q, answer)
@@ -98,6 +107,19 @@ func NewDNSServer(t *testing.T, zone map[string]DNSAnswer) *DNSServer {
 
 func dnsRecords(q dns.Question, answer DNSAnswer) []dns.RR {
 	header := dns.RR_Header{Name: q.Name, Class: dns.ClassINET, Ttl: 30}
+	var extra []dns.RR
+	for _, text := range answer.Records {
+		rr, err := dns.NewRR(text)
+		if err != nil || rr == nil {
+			panic("invalid fixture record: " + text)
+		}
+		if rr.Header().Rrtype == q.Qtype || rr.Header().Rrtype == dns.TypeCNAME || !strings.EqualFold(rr.Header().Name, q.Name) {
+			extra = append(extra, rr)
+		}
+	}
+	if len(extra) > 0 {
+		return extra
+	}
 	if answer.CNAME != "" {
 		header.Rrtype = dns.TypeCNAME
 		return []dns.RR{&dns.CNAME{Hdr: header, Target: dns.Fqdn(answer.CNAME)}}

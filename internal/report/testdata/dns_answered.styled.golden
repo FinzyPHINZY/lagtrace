@@ -1,0 +1,6 @@
+[1mwww.example.test[0m · asked 127.0.0.53 (system DNS server, local cache or forwarder)
+
+  [2mCNAME [0m www.example.test → example.test   [2mTTL 5m[0m
+  [2mA     [0m 203.0.113.7                       [2mTTL 5m[0m            12 ms
+  [2m      [0m 203.0.113.8                       [2mTTL 1h 1m 40s[0m
+  [2mAAAA  [0m [2mno records[0m                        [2m[0m                  14 ms

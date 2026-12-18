@@ -91,6 +91,9 @@ func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, 
 			}
 		}
 	}
+	// The transport writes and reads on separate goroutines, so the first byte
+	// can be reported before the end of the write that caused it.
+	var order sync.Mutex
 	var timerMu sync.Mutex
 	var timer *time.Timer
 	stopTimer := func() {
@@ -102,6 +105,8 @@ func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, 
 	}
 	trace := &httptrace.ClientTrace{
 		GotConn: func(info httptrace.GotConnInfo) {
+			order.Lock()
+			defer order.Unlock()
 			events.mu.Lock()
 			first := !events.wroteStart
 			if first {
@@ -115,9 +120,14 @@ func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, 
 			}
 		},
 		WroteRequest: func(info httptrace.WroteRequestInfo) {
+			order.Lock()
+			defer order.Unlock()
 			events.mu.Lock()
 			first := !events.wroteEnd
-			events.writeEnd, events.wroteEnd = clk.Now(), true
+			if !events.sawFirstByte {
+				events.writeEnd = clk.Now()
+			}
+			events.wroteEnd = true
 			at := events.writeEnd
 			events.mu.Unlock()
 			if first {
@@ -136,14 +146,23 @@ func makeTrace(clk *observe.Clock, events *timingEvents, timeout time.Duration, 
 		},
 		GotFirstResponseByte: func() {
 			firstByteSeen.Store(true)
+			order.Lock()
+			defer order.Unlock()
 			events.mu.Lock()
 			first := !events.sawFirstByte
 			if first {
 				events.firstByte, events.sawFirstByte = clk.Now(), true
 			}
 			at := events.firstByte
+			endsWrite := first && events.wroteStart && !events.wroteEnd
+			if endsWrite {
+				events.writeEnd, events.wroteEnd = at, true
+			}
 			events.mu.Unlock()
 			stopTimer()
+			if endsWrite {
+				notify(func() { hook(observe.PhaseRequestWrite, false, at) }, func() { hook(observe.PhaseTTFBWait, true, at) })
+			}
 			if first {
 				notify(func() { hook(observe.PhaseTTFBWait, false, at) }, func() { hook(observe.PhaseBodyDownload, true, at) })
 			}
