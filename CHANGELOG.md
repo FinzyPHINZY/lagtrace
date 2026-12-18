@@ -4,6 +4,8 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-18
+
 ### Fixed
 
 - On HTTP/2, request write no longer includes the time spent on DNS, TCP and TLS.
@@ -38,6 +40,7 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 - Local integration lab.
 - Installation through Homebrew, Scoop, `.deb` and `.rpm` packages, `install.sh`, `install.ps1`, `go install` and GitHub Releases archives with checksums, signatures and SBOMs.
 
-[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/FinzyPHINZY/lagtrace/releases/tag/v1.0.0
