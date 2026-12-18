@@ -357,6 +357,12 @@ func redactLocation(redactor *security.Redactor, base *url.URL, location string)
 	}
 	return redactor.URL(u)
 }
+func (s RunSpec) preloadRoots(target *url.URL) {
+	if target != nil && target.Scheme == "https" && s.RootCAs == nil {
+		tlsprobe.PreloadSystemRoots()
+	}
+}
+
 func (s RunSpec) RedactorURL(u *url.URL) string {
 	if s.Redactor != nil {
 		return s.Redactor.URL(u)

@@ -71,7 +71,7 @@ The network was fine. The connection and handshake took milliseconds, and the se
 - **A stable machine contract.** `--format json` emits a versioned [JSON Schema](api/schema/v1.json) document with integer-nanosecond timings, suitable for scripts and CI.
 - **Tested like infrastructure.** Unit tests run against local DNS, TLS, HTTP/2 and proxy fixtures, with goroutine-leak, cancellation and resource checks. A Docker lab reproduces seven real failure modes. CI runs on Linux, macOS and Windows.
 - **Live in the terminal, plain in scripts.** Interactive terminals watch the waterfall fill in phase by phase, then get a styled report. Pipes, files and JSON output stay plain and stable.
-- **Lightweight.** A `diagnose` run takes about 10 ms of process time and 10 MiB of memory on local targets ([measurements](guide/performance.md)).
+- **Lightweight.** A `diagnose` run takes about 10 ms and 10 MiB of memory on local HTTP targets, and about 20 ms and 14 MiB over HTTPS ([measurements](guide/performance.md)).
 - **Local-first.** A single static Go binary with no account, telemetry or hosted service, distributed through Homebrew, Scoop, `.deb`/`.rpm`, install scripts and `go install`.
 
 ## Install

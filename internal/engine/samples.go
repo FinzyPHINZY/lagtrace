@@ -95,6 +95,7 @@ func runSample(ctx context.Context, clk *observe.Clock, ids *observe.IDGen, spec
 			hopSpec.currentConnectionID = reusable.connectionID
 			hopSpec.currentProxyInfo = reusable.proxy
 			hopSpec.reuseUnavailableReason = reuseUnavailableReason
+			spec.preloadRoots(u)
 			hopStart := clk.Now()
 			if index == 1 && len(hops) == 0 && retry == 0 {
 				hopStart = 0
