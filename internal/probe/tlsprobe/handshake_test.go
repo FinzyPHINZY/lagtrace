@@ -212,3 +212,31 @@ func contains(values []string, target string) bool {
 	}
 	return false
 }
+
+func TestClientCertRequestHook(t *testing.T) {
+	ca := testfix.NewCA(t)
+	cert := ca.Issue(testfix.CertValid, "localhost")
+	clientCert := ca.ClientCert()
+	for _, mutual := range []bool{false, true} {
+		opts := testfix.HTTPOptions{Cert: &cert}
+		if mutual {
+			opts.ClientCAs = ca.Pool()
+		}
+		server := testfix.NewHTTPServer(t, opts, testfix.TLSH1)
+		requested := 0
+		conn, _, _, _, errInfo := Handshake(context.Background(), observe.NewClock(), dialFixture(t, server.Addr().String()), Options{ServerName: "localhost", RootCAs: ca.Pool(), ClientCert: &clientCert, OnClientCertRequest: func() { requested++ }})
+		if errInfo != nil {
+			t.Fatalf("mutual=%v error = %#v", mutual, errInfo)
+		}
+		if want := map[bool]int{false: 0, true: 1}[mutual]; requested != want {
+			t.Errorf("mutual=%v requested %d times, want %d", mutual, requested, want)
+		}
+		if _, err := io.WriteString(conn, "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"); err != nil {
+			t.Fatal(err)
+		}
+		if reply, err := io.ReadAll(conn); err != nil || !strings.HasPrefix(string(reply), "HTTP/1.1 200") {
+			t.Errorf("mutual=%v reply %.40q error %v", mutual, reply, err)
+		}
+		_ = conn.Close()
+	}
+}

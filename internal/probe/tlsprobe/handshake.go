@@ -25,6 +25,8 @@ type Options struct {
 	Insecure   bool
 	Timeout    time.Duration
 	Now        func() time.Time
+
+	OnClientCertRequest func()
 }
 
 func Handshake(ctx context.Context, clk *observe.Clock, conn net.Conn, opts Options) (*tls.Conn, *observe.TLSInfo, int64, int64, *observe.ErrorInfo) {
@@ -82,6 +84,15 @@ func Handshake(ctx context.Context, clk *observe.Clock, conn net.Conn, opts Opti
 	}
 	if opts.ClientCert != nil {
 		config.Certificates = []tls.Certificate{*opts.ClientCert}
+	}
+	if opts.OnClientCertRequest != nil {
+		config.GetClientCertificate = func(request *tls.CertificateRequestInfo) (*tls.Certificate, error) {
+			opts.OnClientCertRequest()
+			if opts.ClientCert != nil && request.SupportsCertificate(opts.ClientCert) == nil {
+				return opts.ClientCert, nil
+			}
+			return new(tls.Certificate), nil
+		}
 	}
 	tlsConn := tls.Client(conn, config)
 	start := clk.Now()
