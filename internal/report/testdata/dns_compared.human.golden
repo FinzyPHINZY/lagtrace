@@ -1,0 +1,6 @@
+www.example.test · compared 1.1.1.1 and 2001:4860:4860::8888
+
+  CNAME  1.1.1.1                www.example.test → example.test   TTL 5m
+  A      1.1.1.1                203.0.113.7                       TTL 5m            12 ms
+                                203.0.113.8                       TTL 1h 1m 40s
+         2001:4860:4860::8888   name does not exist (NXDOMAIN)                      19 ms

@@ -54,44 +54,59 @@ func WriteDNSStyled(w io.Writer, report *observe.DNSReport, o StyledOptions) err
 }
 
 type dnsRow struct {
-	label, value, ttl, detail string
-	style                     lipgloss.Style
+	label, server, value, ttl, detail string
+	style                             lipgloss.Style
 }
 
 func writeDNSBody(b *bytes.Buffer, p palette, r *observe.DNSReport, verbose, quiet bool) {
 	b.WriteString(p.bold.Render(clean(r.Target)))
 	if len(r.Servers) > 0 {
-		b.WriteString(" · asked " + askedServers(r))
+		if r.Source == "compared" {
+			b.WriteString(" · compared " + comparedServers(r))
+		} else {
+			b.WriteString(" · asked " + askedServers(r))
+		}
 	}
 	b.WriteString("\n")
 
-	plain := p.r.NewStyle()
+	plain, compared := p.r.NewStyle(), r.Source == "compared"
 	var rows []dnsRow
 	var aliases []string
 	for _, lookup := range r.Lookups {
 		for _, alias := range lookup.CNAMEChain {
-			text := alias.Name + " → " + alias.Value
+			server := ""
+			if compared {
+				server = displayServer(lookup.Server)
+			}
+			text := server + " " + alias.Name + " → " + alias.Value
 			if !slices.Contains(aliases, text) {
 				aliases = append(aliases, text)
-				rows = append(rows, dnsRow{"CNAME", clean(alias.Name) + " → " + clean(alias.Value), formatTTL(alias.TTL), "", plain})
+				rows = append(rows, dnsRow{"CNAME", server, clean(alias.Name) + " → " + clean(alias.Value), formatTTL(alias.TTL), "", plain})
 			}
 		}
 	}
-	retried := false
+	retried, previous := false, ""
 	for _, lookup := range r.Lookups {
-		detail := lookupTiming(lookup)
+		detail, label, server := lookupTiming(lookup), lookup.Type, ""
+		if compared {
+			server = displayServer(lookup.Server)
+			if label == previous {
+				label = ""
+			}
+			previous = lookup.Type
+		}
 		retried = retried || len(lookup.Queries) > 1 && lookup.Queries[0].Server != lookup.Server
 		if len(lookup.Records) == 0 {
 			style := p.red
 			if lookup.Outcome == "no_records" || lookup.Outcome == "cancelled" {
 				style = p.muted
 			}
-			rows = append(rows, dnsRow{lookup.Type, outcomeText(lookup), "", detail, style})
+			rows = append(rows, dnsRow{label, server, outcomeText(lookup), "", detail, style})
 		}
 		for i, record := range lookup.Records {
-			row := dnsRow{"", clean(record.Value), formatTTL(record.TTL), "", plain}
+			row := dnsRow{"", "", clean(record.Value), formatTTL(record.TTL), "", plain}
 			if i == 0 {
-				row.label, row.detail = lookup.Type, detail
+				row.label, row.server, row.detail = label, server, detail
 			}
 			rows = append(rows, row)
 		}
@@ -99,19 +114,27 @@ func writeDNSBody(b *bytes.Buffer, p palette, r *observe.DNSReport, verbose, qui
 	if len(rows) > 0 {
 		b.WriteByte('\n')
 	}
-	valueWidth, ttlWidth := 0, 0
+	serverWidth, valueWidth, ttlWidth := 0, 0, 0
 	for _, row := range rows {
+		serverWidth = max(serverWidth, lipgloss.Width(row.server))
 		valueWidth = max(valueWidth, min(lipgloss.Width(row.value), 44))
 		ttlWidth = max(ttlWidth, lipgloss.Width(row.ttl))
 	}
 	for _, row := range rows {
-		line := "  " + p.muted.Render(fmt.Sprintf("%-6s", row.label)) + " " + row.style.Render(row.value) + pad(row.value, valueWidth)
+		line := "  " + p.muted.Render(fmt.Sprintf("%-6s", row.label)) + " "
+		if compared {
+			line += row.server + pad(row.server, serverWidth) + "   "
+		}
+		line += row.style.Render(row.value) + pad(row.value, valueWidth)
 		line += "   " + p.muted.Render(row.ttl) + pad(row.ttl, ttlWidth) + "   " + row.detail
 		b.WriteString(strings.TrimRight(line, " ") + "\n")
 	}
 
 	if (retried || verbose) && !quiet && len(r.Lookups) > 0 {
 		writeQueries(b, p, r, verbose)
+	}
+	if r.SystemLookup != nil && (verbose || systemDiffers(r)) {
+		writeSystemLookup(b, p, r.SystemLookup)
 	}
 	if r.Error != nil && len(r.Lookups) == 0 {
 		fmt.Fprintf(b, "\n  %s\n", p.red.Render("Error: "+clean(r.Error.Message)))
@@ -122,6 +145,36 @@ func writeDNSBody(b *bytes.Buffer, p palette, r *observe.DNSReport, verbose, qui
 			fmt.Fprintf(b, "  Note: %s\n", clean(note))
 		}
 	}
+}
+
+func systemDiffers(r *observe.DNSReport) bool {
+	return slices.ContainsFunc(r.Findings, func(f observe.Finding) bool { return f.RuleID == "dns.system_differs" })
+}
+
+func writeSystemLookup(b *bytes.Buffer, p palette, lookup *observe.SystemLookup) {
+	text := map[string]string{"not_found": "no address found", "no_response": "no response", "cancelled": "cancelled"}[lookup.Outcome]
+	if text == "" {
+		text = "failed"
+	}
+	if len(lookup.Addresses) > 0 {
+		var addresses []string
+		for _, address := range lookup.Addresses {
+			addresses = append(addresses, clean(address.String()))
+		}
+		text = strings.Join(addresses, ", ")
+	}
+	fmt.Fprintf(b, "\n  %s %s   %s\n", p.muted.Render("System lookup"), text, FormatDuration(lookup.DurationNS))
+}
+
+func comparedServers(r *observe.DNSReport) string {
+	var names []string
+	for _, server := range r.Servers {
+		names = append(names, displayServer(server.Address))
+	}
+	if n := len(names); n > 1 {
+		return strings.Join(names[:n-1], ", ") + " and " + names[n-1]
+	}
+	return strings.Join(names, "")
 }
 
 func askedServers(r *observe.DNSReport) string {

@@ -18,6 +18,7 @@
     "vantage",
     "servers",
     "lookups",
+    "system_lookup",
     "notes",
     "error",
     "findings"
@@ -59,7 +60,8 @@
     "source": {
       "enum": [
         "configured",
-        "resolver"
+        "resolver",
+        "compared"
       ]
     },
     "vantage": {
@@ -76,6 +78,16 @@
       "items": {
         "$ref": "#/$defs/lookup"
       }
+    },
+    "system_lookup": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/systemLookup"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "notes": {
       "type": "array",
@@ -474,6 +486,56 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/query"
+          }
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/error"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "systemLookup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "start_ns",
+        "duration_ns",
+        "outcome",
+        "addresses",
+        "error"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "start_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duration_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcome": {
+          "enum": [
+            "answered",
+            "not_found",
+            "no_response",
+            "cancelled",
+            "failed"
+          ]
+        },
+        "addresses": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         },
         "error": {

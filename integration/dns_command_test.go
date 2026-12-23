@@ -76,3 +76,26 @@ func TestDNSCommandInterrupted(t *testing.T) {
 		t.Fatalf("exit %d output\n%s", cmd.ProcessState.ExitCode(), out.String())
 	}
 }
+
+func TestDNSCommandCompares(t *testing.T) {
+	one := testfix.NewDNSServer(t, map[string]testfix.DNSAnswer{"www.example.test": {A: []string{"192.0.2.1"}}})
+	two := testfix.NewDNSServer(t, nil)
+	cmd := binaryCommand("dns", "--type", "A", "--compare-resolvers", one.Addr()+","+two.Addr(), "--format", "json", "www.example.test")
+	output, _ := cmd.Output()
+	var doc struct {
+		Source   string
+		Lookups  []struct{ Server, Outcome string }
+		Findings []struct {
+			RuleID string `json:"rule_id"`
+		}
+	}
+	if err := json.Unmarshal(output, &doc); err != nil || doc.Source != "compared" || len(doc.Lookups) != 2 || doc.Lookups[0].Outcome != "answered" || doc.Lookups[1].Outcome != "nxdomain" || cmd.ProcessState.ExitCode() != 1 {
+		t.Fatalf("exit %d error %v\n%s", cmd.ProcessState.ExitCode(), err, output)
+	}
+	for _, f := range doc.Findings {
+		if f.RuleID == "dns.resolvers_disagree" {
+			return
+		}
+	}
+	t.Fatalf("no disagreement finding\n%s", output)
+}
