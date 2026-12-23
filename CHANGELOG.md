@@ -14,6 +14,7 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ### Fixed
 
+- A TCP connect that timed out could be reported as a generic connection failure on a busy computer, because the dialer can report its deadline just before the context does.
 - HTTP/2 responses that arrived almost instantly could be reported without a request write phase, and the live view could show its phases out of order.
 
 ## [1.1.2] - 2026-12-18
