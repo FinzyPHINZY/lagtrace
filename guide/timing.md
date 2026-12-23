@@ -29,3 +29,11 @@ The local comparison harness maps curl's values as follows:
 | `total` | `time_total` |
 
 The harness uses `curl --resolve` and lagtrace `--connect-to` so both skip DNS and reach the same local fixture. It compares medians of five cold processes, except for the 5 MB body, where single runs vary too much and it compares the fastest of fifteen. The ordinary tolerance is the larger of 5 ms or 10%. For the short TLS and total phases, it allows the larger of 10 ms or 20%; for HTTP/2 request plus first byte and a 5 MB body total, it allows the larger of 15 ms or 20%. The two HTTP/2 implementations schedule stream setup differently, and local body reading and buffering differ enough to exceed the tighter tolerance. On very short TLS requests, process scheduling, key exchange choice and curl's trust bundle loading can exceed 5 ms. These wider bounds apply only to those fixtures. curl may count request write differently, especially on HTTP/2, and its reported connection timing includes failed attempts as lagtrace's `tcp_connect` does.
+
+## `lagtrace dns` and `lagtrace tls`
+
+In `lagtrace dns`, each query is timed from sending the question to receiving the answer. When a UDP answer is truncated, the time includes the TCP retry. A lookup's time is the sum of its queries, including any to servers that failed first. Record types are asked in parallel, so the times don't add up to the command's duration. The system lookup is timed separately and runs alongside the DNS queries.
+
+A loopback DNS server is usually a cache on this computer, such as systemd-resolved at `127.0.0.53`. Its answers can be very fast, and its TTLs show how long the cached copy has left, not the TTL the zone publishes.
+
+`lagtrace tls` has the same DNS, TCP connect and TLS phases as `diagnose`. Its total ends when the handshake ends. When the server asks for a client certificate, lagtrace then waits up to 250 ms for a rejection, and that wait is not counted.

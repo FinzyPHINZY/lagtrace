@@ -198,8 +198,20 @@ func startDNS(ctx context.Context) {
 			return
 		}
 		q := req.Question[0]
-		if q.Name == "slow.lab." {
+		switch q.Name {
+		case "slow.lab.":
 			time.Sleep(400 * time.Millisecond)
+		case "silent.lab.":
+			return
+		case "servfail.lab.":
+			response.Rcode = dns.RcodeServerFailure
+			_ = w.WriteMsg(response)
+			return
+		case "loop.lab.", "pool.lab.":
+			target := map[string]string{"loop.lab.": "pool.lab.", "pool.lab.": "loop.lab."}[q.Name]
+			response.Answer = []dns.RR{&dns.CNAME{Hdr: dns.RR_Header{Name: q.Name, Rrtype: dns.TypeCNAME, Class: dns.ClassINET, Ttl: 30}, Target: target}}
+			_ = w.WriteMsg(response)
+			return
 		}
 		if q.Name != "slow.lab." && q.Name != "broken.lab." {
 			response.Rcode = dns.RcodeNameError

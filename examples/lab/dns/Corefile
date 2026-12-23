@@ -5,4 +5,14 @@ lab:53 {
         127.0.0.1 slow.lab broken.lab
         fallthrough
     }
+    template IN ANY loop.lab {
+        answer "{{ .Name }} 30 IN CNAME pool.lab."
+    }
+    template IN ANY pool.lab {
+        answer "{{ .Name }} 30 IN CNAME loop.lab."
+    }
+    template IN ANY servfail.lab {
+        rcode SERVFAIL
+    }
 }
+# silent.lab gets no reply at all; the lab server simply drops those queries.
