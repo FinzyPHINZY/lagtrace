@@ -55,3 +55,22 @@ func TestNormalizeServerAndLocal(t *testing.T) {
 		t.Error("IsLocal is wrong")
 	}
 }
+
+func TestParseResolvOptions(t *testing.T) {
+	for _, tc := range []struct {
+		text   string
+		search []string
+		ndots  int
+	}{
+		{"nameserver 1.1.1.1\nsearch a.example b.example\noptions ndots:5 timeout:2\n", []string{"a.example", "b.example"}, 5},
+		{"nameserver 1.1.1.1\n", nil, 1},
+		{"domain corp.example\nsearch x.example\n", []string{"x.example"}, 1},
+		{"search x.example\ndomain corp.example\noptions ndots:99\n", []string{"corp.example"}, 15},
+		{"options ndots:-3 ndots:bad\n", nil, 1},
+	} {
+		search, ndots := ParseResolvOptions(strings.NewReader(tc.text))
+		if !slices.Equal(search, tc.search) || ndots != tc.ndots {
+			t.Errorf("%q: got %v %d, want %v %d", tc.text, search, ndots, tc.search, tc.ndots)
+		}
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -28,4 +29,36 @@ func parseResolvConf(r io.Reader) []string {
 		}
 	}
 	return servers
+}
+
+func ParseResolvOptions(r io.Reader) ([]string, int) {
+	var search []string
+	ndots := 1
+	scanner := bufio.NewScanner(r)
+	for scanner.Scan() {
+		fields := strings.Fields(scanner.Text())
+		if len(fields) == 0 {
+			continue
+		}
+		switch fields[0] {
+		case "search", "domain":
+			search = slices.Clone(fields[1:])
+			if len(search) == 0 {
+				search = nil
+			}
+		case "options":
+			for _, option := range fields[1:] {
+				value, ok := strings.CutPrefix(option, "ndots:")
+				if !ok {
+					continue
+				}
+				n, err := strconv.Atoi(value)
+				if err != nil || n < 0 {
+					continue
+				}
+				ndots = min(n, 15)
+			}
+		}
+	}
+	return search, ndots
 }
