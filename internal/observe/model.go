@@ -247,6 +247,7 @@ type Run struct {
 	Status        string              `json:"status"` // ok, failed, or interrupted
 	Insecure      bool                `json:"insecure"`
 	Vantage       Vantage             `json:"vantage"`
+	Environment   *Environment        `json:"environment,omitempty"`
 	Samples       []Sample            `json:"samples"`
 	Aggregates    map[Phase]Aggregate `json:"aggregates"`
 	Findings      []Finding           `json:"findings"`

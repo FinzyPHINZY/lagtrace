@@ -44,6 +44,7 @@ type RunSpec struct {
 	Redactor                                                     *security.Redactor
 	Tool                                                         observe.ToolInfo
 	Progress                                                     func(observe.ProgressEvent)
+	Environment                                                  *observe.Environment
 	resolveDNS                                                   func(context.Context, *observe.Clock, *observe.IDGen, string, dnsprobe.Options) (*observe.DNSResult, *observe.ErrorInfo)
 	hopStartNS                                                   *int64
 	currentConnectionID                                          string

@@ -74,6 +74,9 @@ func WriteHuman(w io.Writer, run *observe.Run, redactor *security.Redactor, o Hu
 			writeAttempts(&b, h)
 		}
 	}
+	if o.Verbose && !o.Quiet {
+		writeEnvironment(&b, copyRun.Environment)
+	}
 	writePlainFindings(&b, copyRun.Findings, o.Quiet)
 	_, err = w.Write(b.Bytes())
 	return err

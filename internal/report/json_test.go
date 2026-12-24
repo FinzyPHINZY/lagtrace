@@ -37,7 +37,7 @@ func TestJSONValidatesAgainstSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"success", "tls failure", "redirect chain", "multi sample", "interrupted"} {
+	for _, name := range []string{"success", "tls failure", "redirect chain", "multi sample", "interrupted", "environment", "environment without routes"} {
 		t.Run(name, func(t *testing.T) {
 			run := testRun()
 			switch name {
@@ -62,6 +62,10 @@ func TestJSONValidatesAgainstSchema(t *testing.T) {
 				sample.Index = 2
 				run.Samples = append(run.Samples, sample)
 				run.Aggregates[observe.PhaseTTFBWait] = observe.Aggregate{Count: 2, MinNS: i64(1), MedianNS: i64(2), MaxNS: i64(3)}
+			case "environment":
+				run.Environment = testEnvironment()
+			case "environment without routes":
+				run.Environment = &observe.Environment{DNSSearch: []string{}, ProxyEnv: []observe.ProxyVar{}, CASource: "system", DNSServersUnavailableReason: "cannot read DNS configuration"}
 			case "interrupted":
 				run.Status = "interrupted"
 				run.Samples[0].Status = "failed"
