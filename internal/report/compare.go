@@ -125,7 +125,7 @@ func writeCompareBody(b *bytes.Buffer, p palette, c *observe.Comparison, verbose
 			legend = append(legend, "! notable change")
 		}
 		if lowUsed {
-			legend = append(legend, "~ single sample, low confidence")
+			legend = append(legend, "~ measured once on one side, low confidence")
 		}
 		if len(legend) > 0 {
 			b.WriteString(p.muted.Render("  "+strings.Join(legend, "   ")) + "\n")

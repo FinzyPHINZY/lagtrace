@@ -25,7 +25,8 @@ import (
 
 var requestFlagNames []string
 
-func addRequestFlags(f *pflag.FlagSet, defaultSamples int) {
+func addRequestFlags(target *pflag.FlagSet, defaultSamples int) {
+	f := pflag.NewFlagSet("request", pflag.ContinueOnError)
 	f.StringP("method", "X", "GET", "HTTP method")
 	f.StringArrayP("header", "H", nil, "request header (repeatable)")
 	f.StringP("data", "d", "", "request body")
@@ -60,6 +61,7 @@ func addRequestFlags(f *pflag.FlagSet, defaultSamples int) {
 	if requestFlagNames == nil {
 		f.VisitAll(func(flag *pflag.Flag) { requestFlagNames = append(requestFlagNames, flag.Name) })
 	}
+	target.AddFlagSet(f)
 }
 
 func buildRunSpec(cmd *cobra.Command, f *pflag.FlagSet, target *url.URL, version string) (engine.RunSpec, *security.Redactor, error) {

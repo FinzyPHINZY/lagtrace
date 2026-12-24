@@ -123,6 +123,13 @@ func TestTTFBOnlyExplanation(t *testing.T) {
 	}
 }
 
+func TestLowConfidenceSlowerIsInfo(t *testing.T) {
+	_, _, findings := Compare(run("https://a.test/", timings{observe.PhaseDNS: {50 * ms}}), run("https://a.test/", timings{observe.PhaseDNS: {200 * ms}}))
+	if len(findings) != 1 || findings[0].RuleID != "compare.phase_slower" || findings[0].Severity != "info" || findings[0].Confidence != "low" {
+		t.Fatalf("findings %+v", findings)
+	}
+}
+
 func TestFasterIsInfo(t *testing.T) {
 	_, _, findings := Compare(run("https://a.test/", timings{observe.PhaseTTFBWait: {300 * ms}}), run("https://a.test/", timings{observe.PhaseTTFBWait: {100 * ms}}))
 	if len(findings) != 1 || findings[0].RuleID != "compare.phase_faster" || findings[0].Severity != "info" {

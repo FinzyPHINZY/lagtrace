@@ -139,11 +139,14 @@ func timingFindings(timing []observe.CompareTiming) []observe.Finding {
 		summary := fmt.Sprintf("%s changed from %s to %s", label, report.FormatDuration(*row.BaselineMedianNS), report.FormatDuration(*row.CandidateMedianNS))
 		explanation := "The medians differ by at least 20 ms and 1.5 times, and the samples of the two runs do not overlap."
 		if row.Confidence == "low" {
-			explanation = "The medians differ by at least 20 ms and 1.5 times. With a single sample on one side this may be noise; use --samples 3 or more."
+			explanation = "The medians differ by at least 20 ms and 1.5 times, but one side measured this phase only once, so it may be noise. Later samples reuse the connection, so DNS, TCP and TLS are measured once per run."
 		}
 		rule, severity := "compare.phase_faster", "info"
 		if *row.DeltaNS > 0 {
 			rule, severity = "compare.phase_slower", "warning"
+			if row.Confidence == "low" {
+				severity = "info"
+			}
 			if row.Phase == observe.PhaseTTFBWait && !setupMoved {
 				explanation += " DNS, TCP and TLS did not change notably, so the extra time is spent by the server or something behind it, not by the network setup."
 			}
