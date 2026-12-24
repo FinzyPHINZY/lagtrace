@@ -1,0 +1,4 @@
+
+Findings
+  ● Wait (first byte) changed from 80 ms to 900 ms [warning · confidence: high]
+  ● The machines are set up differently: dns servers [info · confidence: high]

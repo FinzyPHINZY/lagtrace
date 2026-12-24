@@ -22,3 +22,8 @@ const (
 	CertExpiringWarnDays  = 14
 	CertExpiringErrorDays = 3
 )
+
+const (
+	CompareMinDelta = 20 * time.Millisecond
+	CompareMinRatio = 1.5
+)

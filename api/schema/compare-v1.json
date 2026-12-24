@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/FinzyPHINZY/lagtrace/api/schema/compare-v1.json",
+  "title": "lagtrace compare report schema v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "schema_version", "tool", "baseline", "candidate", "rows", "timing", "findings"],
+  "properties": {
+    "kind": {"const": "compare"},
+    "schema_version": {"const": "1"},
+    "tool": {"$ref": "v1.json#/$defs/tool"},
+    "baseline": {"$ref": "#/$defs/side"},
+    "candidate": {"$ref": "#/$defs/side"},
+    "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}},
+    "timing": {"type": "array", "items": {"$ref": "#/$defs/timing"}},
+    "findings": {"type": "array", "items": {"$ref": "v1.json#/$defs/finding"}}
+  },
+  "$defs": {
+    "side": {"type": "object", "additionalProperties": false, "required": ["source", "location", "report"], "properties": {"source": {"enum": ["file", "live"]}, "location": {"type": "string"}, "report": {"$ref": "v1.json"}}},
+    "value": {"type": ["string", "array", "null"], "items": {"type": "string"}},
+    "row": {"type": "object", "additionalProperties": false, "required": ["id", "area", "field", "baseline", "candidate", "state"], "properties": {"id": {"type": "string"}, "area": {"enum": ["run", "env", "dns", "connect", "tls", "http", "redirects"]}, "field": {"type": "string"}, "baseline": {"$ref": "#/$defs/value"}, "candidate": {"$ref": "#/$defs/value"}, "state": {"enum": ["same", "changed", "not_recorded"]}}},
+    "ns": {"type": ["integer", "null"]},
+    "timing": {"type": "object", "additionalProperties": false, "required": ["phase", "baseline_median_ns", "candidate_median_ns", "delta_ns", "ratio", "baseline_min_ns", "baseline_max_ns", "candidate_min_ns", "candidate_max_ns", "notable", "confidence"], "properties": {"phase": {"$ref": "v1.json#/$defs/phase"}, "baseline_median_ns": {"$ref": "#/$defs/ns"}, "candidate_median_ns": {"$ref": "#/$defs/ns"}, "delta_ns": {"$ref": "#/$defs/ns"}, "ratio": {"type": ["number", "null"]}, "baseline_min_ns": {"$ref": "#/$defs/ns"}, "baseline_max_ns": {"$ref": "#/$defs/ns"}, "candidate_min_ns": {"$ref": "#/$defs/ns"}, "candidate_max_ns": {"$ref": "#/$defs/ns"}, "notable": {"type": "boolean"}, "confidence": {"enum": ["high", "low", "not_measured"]}}}
+  }
+}
