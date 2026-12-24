@@ -111,3 +111,17 @@ func TestCollectRouteUnknown(t *testing.T) {
 		t.Errorf("routes %v %v", env.IPv4Route, env.IPv6Route)
 	}
 }
+
+func TestCollectWindowsProxyCaseInsensitive(t *testing.T) {
+	src := fakeSources("windows", nil, nil)
+	src.Getenv = func(key string) string {
+		if strings.EqualFold(key, "HTTPS_PROXY") {
+			return "http://proxy:3128"
+		}
+		return ""
+	}
+	env := Collect(src, "x", "")
+	if want := []observe.ProxyVar{{Name: "HTTPS_PROXY", Value: "http://proxy:3128"}}; !slices.Equal(env.ProxyEnv, want) {
+		t.Errorf("proxy %v", env.ProxyEnv)
+	}
+}

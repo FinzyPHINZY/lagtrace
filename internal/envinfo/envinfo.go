@@ -55,7 +55,11 @@ func Collect(src Sources, host string, caFile string) observe.Environment {
 		}
 	}
 	for _, name := range proxyNames {
-		for _, key := range []string{name, strings.ToLower(name)} {
+		keys := []string{name, strings.ToLower(name)}
+		if src.GOOS == "windows" {
+			keys = keys[:1]
+		}
+		for _, key := range keys {
 			value := src.Getenv(key)
 			if value == "" {
 				continue
