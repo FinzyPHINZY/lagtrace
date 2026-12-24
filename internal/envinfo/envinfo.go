@@ -3,6 +3,9 @@ package envinfo
 import (
 	"bufio"
 	"bytes"
+	"crypto/x509"
+	"errors"
+	"io/fs"
 	"os"
 	"runtime"
 	"strings"
@@ -113,4 +116,22 @@ func HostsEntries(data []byte) (map[string][]string, int) {
 		}
 	}
 	return byHost, count
+}
+
+func Hosts(src Sources) (path string, count int, exists bool, err error) {
+	path = HostsFilePath(src.GOOS, src.Getenv)
+	data, err := src.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return path, 0, false, nil
+	}
+	if err != nil {
+		return path, 0, true, err
+	}
+	_, count = HostsEntries(data)
+	return path, count, true, nil
+}
+
+func SystemPool() error {
+	_, err := x509.SystemCertPool()
+	return err
 }

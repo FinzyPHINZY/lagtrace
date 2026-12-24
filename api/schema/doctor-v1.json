@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/FinzyPHINZY/lagtrace/api/schema/doctor-v1.json",
+  "title": "lagtrace doctor report schema v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "schema_version", "tool", "vantage", "environment", "checks"],
+  "properties": {
+    "kind": {"const": "doctor"},
+    "schema_version": {"const": "1"},
+    "tool": {"$ref": "v1.json#/$defs/tool"},
+    "vantage": {"$ref": "v1.json#/$defs/vantage"},
+    "environment": {"$ref": "v1.json#/$defs/environment"},
+    "checks": {"type": "array", "items": {"$ref": "#/$defs/check"}}
+  },
+  "$defs": {
+    "check": {"type": "object", "additionalProperties": false, "required": ["id", "status", "summary", "detail"], "properties": {"id": {"type": "string"}, "status": {"enum": ["ok", "info", "warn", "fail"]}, "summary": {"type": "string"}, "detail": {"type": "string"}}}
+  }
+}
