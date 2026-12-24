@@ -1,0 +1,169 @@
+{
+  "schema_version": "1",
+  "tool": {
+    "name": "lagtrace",
+    "version": "1.0.0",
+    "commit": "abc123",
+    "go": "go1.23.4"
+  },
+  "run": {
+    "id": "run_1",
+    "started_at": "2026-12-14T12:00:00Z",
+    "duration_ns": 30000000,
+    "target": "https://example.test/path",
+    "method": "GET",
+    "status": "ok",
+    "insecure": false,
+    "vantage": {
+      "os": "linux",
+      "arch": "amd64",
+      "hostname_hash": "hosthash"
+    }
+  },
+  "samples": [
+    {
+      "index": 1,
+      "status": "ok",
+      "hops": [
+        {
+          "id": "hop_1",
+          "url": "https://example.test/path",
+          "redirect_parent": null,
+          "retry_index": 0,
+          "retry_reason": "",
+          "connection_id": "conn_1",
+          "reused": false,
+          "reuse_unavailable_reason": "",
+          "proxy": null,
+          "dns": {
+            "path": "system",
+            "server": "system",
+            "queries": [
+              {
+                "id": "dns_1",
+                "type": "A",
+                "server": "system",
+                "start_ns": 1,
+                "duration_ns": 5,
+                "rcode": "NOERROR",
+                "answers": [
+                  "192.0.2.10"
+                ],
+                "outcome": "answered",
+                "error": null
+              }
+            ],
+            "cname_chain": [],
+            "addrs": [
+              "192.0.2.10"
+            ]
+          },
+          "connect_attempts": [
+            {
+              "id": "connect_1",
+              "address": "192.0.2.10:443",
+              "family": "ipv4",
+              "start_ns": 10,
+              "end_ns": 20,
+              "outcome": "connected",
+              "local_addr": "192.0.2.2:40000",
+              "error": ""
+            }
+          ],
+          "tls": {
+            "version": "1.3",
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "alpn": "h2",
+            "server_name": "example.test",
+            "resumed": false,
+            "verified": true,
+            "insecure": false,
+            "verify_error": null,
+            "chain": [
+              {
+                "subject": "CN=example.test",
+                "issuer": "CN=Test CA",
+                "sans": [
+                  "example.test"
+                ],
+                "not_before": "2026-01-01T00:00:00Z",
+                "not_after": "2027-01-01T00:00:00Z",
+                "sha256": "abcdef"
+              }
+            ],
+            "days_remaining": 20,
+            "revocation": "unknown"
+          },
+          "http": {
+            "protocol": "HTTP/2.0",
+            "status": 200,
+            "status_text": "200 OK",
+            "interim_responses": 0,
+            "response_bytes": 42,
+            "truncated": false,
+            "headers": {
+              "Content-Type": "text/plain",
+              "Server": "fixture"
+            },
+            "location": ""
+          },
+          "phases": {
+            "body_download": {
+              "id": "obs_body_download",
+              "phase": "body_download",
+              "start_ns": 25000000,
+              "duration_ns": 5000000
+            },
+            "dns": {
+              "id": "obs_dns",
+              "phase": "dns",
+              "start_ns": 0,
+              "duration_ns": 5000000
+            },
+            "proxy_connect": {
+              "id": "obs_proxy",
+              "phase": "proxy_connect",
+              "start_ns": null,
+              "duration_ns": null,
+              "unavailable_reason": "no_proxy"
+            },
+            "request_write": {
+              "id": "obs_request_write",
+              "phase": "request_write",
+              "start_ns": 15000000,
+              "duration_ns": 5000000
+            },
+            "tcp_connect": {
+              "id": "obs_tcp_connect",
+              "phase": "tcp_connect",
+              "start_ns": 5000000,
+              "duration_ns": 5000000
+            },
+            "tls": {
+              "id": "obs_tls",
+              "phase": "tls",
+              "start_ns": 10000000,
+              "duration_ns": 5000000
+            },
+            "total": {
+              "id": "obs_total",
+              "phase": "total",
+              "start_ns": 0,
+              "duration_ns": 30000000
+            },
+            "ttfb_wait": {
+              "id": "obs_ttfb_wait",
+              "phase": "ttfb_wait",
+              "start_ns": 20000000,
+              "duration_ns": 5000000
+            }
+          },
+          "error": null
+        }
+      ],
+      "expect_status_matched": null
+    }
+  ],
+  "aggregates": {},
+  "findings": []
+}
