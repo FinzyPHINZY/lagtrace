@@ -1,0 +1,24 @@
+[1mComparing[0m
+  baseline   laptop.json [2m(file)[0m
+  candidate  https://example.test/path [2m(live)[0m
+
+[1mTiming (median)       baseline  candidate     change[0m
+  DNS lookup             12 ms      13 ms      +1 ms
+[33m  Wait (first byte)      80 ms     900 ms    +820 ms ![0m
+  Total                 100 ms     101 ms      +1 ms
+  Body download           5 ms          —          —
+[2m  ! notable change[0m
+
+[1mChanged[0m
+  env       dns servers      10.0.0.2:53 [2m→[0m 127.0.0.11:53
+  dns       addrs            192.0.2.10 [2m→[0m 172.18.0.5
+  http      status           200 [2m→[0m (none)
+
+[2m3 the same, 1 not recorded in one report (--verbose lists them)[0m
+
+[2m╭ Findings ──────────────────────────────────────────────────────────────────────────────────────╮[0m
+[2m│[0m [33m▲ warning[0m  Wait (first byte) changed from 80 ms to 900 ms[2m  · high[0m                              [2m│[0m
+[2m│[0m   DNS, TCP and TLS did not change notably.                                                     [2m│[0m
+[2m│[0m                                                                                                [2m│[0m
+[2m│[0m [34mℹ info[0m  The machines are set up differently: dns servers[2m  · high[0m                               [2m│[0m
+[2m╰────────────────────────────────────────────────────────────────────────────────────────────────╯[0m

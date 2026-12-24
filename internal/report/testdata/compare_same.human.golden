@@ -1,0 +1,12 @@
+Comparing
+  baseline   laptop.json (file)
+  candidate  https://example.test/path (live)
+
+Timing (median)       baseline  candidate     change
+  DNS lookup             12 ms      13 ms      +1 ms
+  Wait (first byte)      80 ms      80 ms       0 ms
+  Total                 100 ms     101 ms      +1 ms
+
+No differences in the recorded facts
+
+3 the same (--verbose lists them)
