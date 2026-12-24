@@ -1,0 +1,9 @@
+[1mlagtrace doctor[0m [2m· linux/amd64[0m
+
+  [32m✓ ok  [0m DNS servers: 10.0.0.2:53
+  [34mℹ info[0m Docker's embedded DNS answers DNS at 127.0.0.11:53
+         [2mIt forwards lookups to other servers.[0m
+  [33m▲ warn[0m Proxy variables: HTTPS_PROXY=http://[REDACTED]@proxy:3128
+         [2mALL_PROXY is set, but lagtrace ignores it.[0m
+  [31m✗ fail[0m The system certificate store cannot be loaded
+         [2mno certs[0m

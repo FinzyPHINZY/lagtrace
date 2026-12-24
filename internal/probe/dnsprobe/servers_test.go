@@ -67,6 +67,8 @@ func TestParseResolvOptions(t *testing.T) {
 		{"domain corp.example\nsearch x.example\n", []string{"x.example"}, 1},
 		{"search x.example\ndomain corp.example\noptions ndots:99\n", []string{"corp.example"}, 15},
 		{"options ndots:-3 ndots:bad\n", nil, 1},
+		{"nameserver 127.0.0.53\nsearch .\n", nil, 1},
+		{"search . corp.example\n", []string{"corp.example"}, 1},
 	} {
 		search, ndots := ParseResolvOptions(strings.NewReader(tc.text))
 		if !slices.Equal(search, tc.search) || ndots != tc.ndots {

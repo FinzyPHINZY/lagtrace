@@ -121,7 +121,7 @@ func NewRootCmd(version string, out, errOut io.Writer) *cobra.Command {
 			return err
 		},
 	})
-	root.AddCommand(newDiagnoseCmd(version), newTLSCmd(version), newDNSCmd(version), newCompareCmd(version))
+	root.AddCommand(newDiagnoseCmd(version), newTLSCmd(version), newDNSCmd(version), newCompareCmd(version), newDoctorCmd(version))
 
 	// Cobra captures its completion writer during initialization. Resolve the
 	// active writer when a completion script is generated.

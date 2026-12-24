@@ -42,9 +42,11 @@ func ParseResolvOptions(r io.Reader) ([]string, int) {
 		}
 		switch fields[0] {
 		case "search", "domain":
-			search = slices.Clone(fields[1:])
-			if len(search) == 0 {
-				search = nil
+			search = nil
+			for _, domain := range fields[1:] {
+				if domain != "." {
+					search = append(search, domain)
+				}
 			}
 		case "options":
 			for _, option := range fields[1:] {

@@ -1,0 +1,62 @@
+{
+  "kind": "doctor",
+  "schema_version": "1",
+  "tool": {
+    "name": "lagtrace",
+    "version": "1.3.0",
+    "commit": "abc123",
+    "go": "go1.23.4"
+  },
+  "vantage": {
+    "os": "linux",
+    "arch": "amd64",
+    "hostname_hash": ""
+  },
+  "environment": {
+    "dns_servers": [
+      "10.0.0.2:53",
+      "[fd00::1]:53"
+    ],
+    "dns_search": [
+      "corp.example"
+    ],
+    "dns_ndots": 5,
+    "hosts_entry": null,
+    "proxy_env": [
+      {
+        "name": "HTTPS_PROXY",
+        "value": "http://proxy:3128"
+      }
+    ],
+    "ipv4_route": true,
+    "ipv6_route": false,
+    "ca_source": "system",
+    "ssl_cert_file": "/etc/certs.pem"
+  },
+  "checks": [
+    {
+      "id": "doctor.dns_servers",
+      "status": "ok",
+      "summary": "DNS servers: 10.0.0.2:53",
+      "detail": ""
+    },
+    {
+      "id": "doctor.dns_stub",
+      "status": "info",
+      "summary": "Docker's embedded DNS answers DNS at 127.0.0.11:53",
+      "detail": "It forwards lookups to other servers."
+    },
+    {
+      "id": "doctor.proxy",
+      "status": "warn",
+      "summary": "Proxy variables: HTTPS_PROXY=http://[REDACTED]@proxy:3128",
+      "detail": "ALL_PROXY is set, but lagtrace ignores it."
+    },
+    {
+      "id": "doctor.ca_store",
+      "status": "fail",
+      "summary": "The system certificate store cannot be loaded",
+      "detail": "no certs"
+    }
+  ]
+}

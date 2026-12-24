@@ -1,0 +1,2 @@
+  ▲ warn Proxy variables: HTTPS_PROXY=http://[REDACTED]@proxy:3128
+  ✗ fail The system certificate store cannot be loaded
