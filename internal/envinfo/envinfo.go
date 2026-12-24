@@ -3,13 +3,13 @@ package envinfo
 import (
 	"bufio"
 	"bytes"
-	"net/url"
 	"os"
 	"runtime"
 	"strings"
 
 	"github.com/FinzyPHINZY/lagtrace/internal/observe"
 	"github.com/FinzyPHINZY/lagtrace/internal/probe/dnsprobe"
+	"github.com/FinzyPHINZY/lagtrace/internal/security"
 )
 
 type Sources struct {
@@ -61,7 +61,7 @@ func Collect(src Sources, host string, caFile string) observe.Environment {
 				continue
 			}
 			if name != "NO_PROXY" {
-				value = redactProxy(value)
+				value = security.ProxyValue(value)
 			}
 			env.ProxyEnv = append(env.ProxyEnv, observe.ProxyVar{Name: key, Value: value})
 		}
@@ -109,21 +109,4 @@ func HostsEntries(data []byte) (map[string][]string, int) {
 		}
 	}
 	return byHost, count
-}
-
-func redactProxy(value string) string {
-	withScheme := strings.Contains(value, "://")
-	raw := value
-	if !withScheme {
-		raw = "http://" + value
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" {
-		return "(invalid)"
-	}
-	u.User = nil
-	if withScheme {
-		return u.String()
-	}
-	return strings.TrimPrefix(u.String(), "http://")
 }

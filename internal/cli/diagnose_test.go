@@ -168,3 +168,37 @@ func TestColorAuto(t *testing.T) {
 		t.Fatalf("NO_COLOR code=%d output=%q", code, out)
 	}
 }
+
+func TestDiagnoseRecordsEnvironment(t *testing.T) {
+	server := testfix.NewHTTPServer(t, testfix.HTTPOptions{BodyBytes: 1}, testfix.PlainHTTP)
+	setDefaultFlagEnv(t)
+	for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy", "NO_PROXY", "no_proxy"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("ALL_PROXY", "http://user:hunter2@proxy.invalid:3128")
+	var out, errOut bytes.Buffer
+	cmd := NewRootCmd("test", &out, &errOut)
+	cmd.SetArgs([]string{"diagnose", "--format", "json", server.URL()})
+	if code := execute(cmd); code != 0 {
+		t.Fatalf("code=%d stderr=%s", code, errOut.String())
+	}
+	if strings.Contains(out.String(), "hunter2") {
+		t.Fatal("proxy credentials leaked")
+	}
+	var doc struct {
+		Run struct {
+			Environment *struct {
+				ProxyEnv []struct{ Name, Value string } `json:"proxy_env"`
+				CASource string                         `json:"ca_source"`
+				Hosts    *[]string                      `json:"hosts_entry"`
+			} `json:"environment"`
+		} `json:"run"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	env := doc.Run.Environment
+	if env == nil || env.CASource != "system" || len(env.ProxyEnv) != 1 || env.ProxyEnv[0].Value != "http://proxy.invalid:3128" || env.Hosts == nil {
+		t.Fatalf("environment %+v", env)
+	}
+}

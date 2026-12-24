@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/FinzyPHINZY/lagtrace/internal/engine"
+	"github.com/FinzyPHINZY/lagtrace/internal/envinfo"
 	"github.com/FinzyPHINZY/lagtrace/internal/observe"
 	"github.com/FinzyPHINZY/lagtrace/internal/probe/dnsprobe"
 	"github.com/FinzyPHINZY/lagtrace/internal/probe/proxyprobe"
@@ -208,5 +209,7 @@ func buildRunSpec(cmd *cobra.Command, f *pflag.FlagSet, target *url.URL, version
 	}
 	spec.RootCAs = rootCAs
 	spec.ClientCert = clientCert
+	env := envinfo.Collect(envinfo.Default(), target.Hostname(), getString("cacert"))
+	spec.Environment = &env
 	return spec, redactor, nil
 }

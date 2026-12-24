@@ -71,6 +71,11 @@ func TestStyledGoldens(t *testing.T) {
 		},
 		"narrow":   func() (*observe.Run, StyledOptions) { return slowTTFBRun(), StyledOptions{Color: true, Width: 60} },
 		"no_color": func() (*observe.Run, StyledOptions) { return slowTTFBRun(), StyledOptions{Color: false, Width: 100} },
+		"environment_verbose": func() (*observe.Run, StyledOptions) {
+			run := slowTTFBRun()
+			run.Environment = testEnvironment()
+			return run, StyledOptions{Color: true, Width: 100, Verbose: true}
+		},
 	}
 	for name, build := range cases {
 		t.Run(name, func(t *testing.T) {

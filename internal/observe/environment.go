@@ -10,7 +10,7 @@ type Environment struct {
 	DNSServersUnavailableReason string     `json:"dns_servers_unavailable_reason,omitempty"`
 	DNSSearch                   []string   `json:"dns_search"`
 	DNSNdots                    *int       `json:"dns_ndots"`
-	HostsEntry                  []string   `json:"hosts_entry,omitempty"`
+	HostsEntry                  []string   `json:"hosts_entry"`
 	ProxyEnv                    []ProxyVar `json:"proxy_env"`
 	IPv4Route                   *bool      `json:"ipv4_route"`
 	IPv6Route                   *bool      `json:"ipv6_route"`

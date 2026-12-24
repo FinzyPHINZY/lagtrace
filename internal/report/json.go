@@ -25,14 +25,15 @@ type jsonReport struct {
 }
 
 type runMetadata struct {
-	ID         string          `json:"id"`
-	StartedAt  time.Time       `json:"started_at"`
-	DurationNS int64           `json:"duration_ns"`
-	Target     string          `json:"target"`
-	Method     string          `json:"method"`
-	Status     string          `json:"status"`
-	Insecure   bool            `json:"insecure"`
-	Vantage    observe.Vantage `json:"vantage"`
+	ID          string               `json:"id"`
+	StartedAt   time.Time            `json:"started_at"`
+	DurationNS  int64                `json:"duration_ns"`
+	Target      string               `json:"target"`
+	Method      string               `json:"method"`
+	Status      string               `json:"status"`
+	Insecure    bool                 `json:"insecure"`
+	Vantage     observe.Vantage      `json:"vantage"`
+	Environment *observe.Environment `json:"environment,omitempty"`
 }
 
 func WriteJSON(w io.Writer, run *observe.Run, redactor *security.Redactor) error {
@@ -53,7 +54,7 @@ func WriteJSON(w io.Writer, run *observe.Run, redactor *security.Redactor) error
 	output := jsonReport{
 		SchemaVersion: copyRun.SchemaVersion,
 		Tool:          copyRun.Tool,
-		Run:           runMetadata{ID: copyRun.ID, StartedAt: copyRun.StartedAt, DurationNS: copyRun.DurationNS, Target: copyRun.Target, Method: copyRun.Method, Status: copyRun.Status, Insecure: copyRun.Insecure, Vantage: copyRun.Vantage},
+		Run:           runMetadata{ID: copyRun.ID, StartedAt: copyRun.StartedAt, DurationNS: copyRun.DurationNS, Target: copyRun.Target, Method: copyRun.Method, Status: copyRun.Status, Insecure: copyRun.Insecure, Vantage: copyRun.Vantage, Environment: copyRun.Environment},
 		Samples:       copyRun.Samples,
 		Aggregates:    copyRun.Aggregates,
 		Findings:      copyRun.Findings,
@@ -86,6 +87,21 @@ func redactRun(run *observe.Run, r *security.Redactor) {
 		}
 	}
 	redactFindings(run.Findings, r)
+	redactEnvironment(run.Environment, r)
+}
+
+func redactEnvironment(env *observe.Environment, r *security.Redactor) {
+	if env == nil {
+		return
+	}
+	for i := range env.ProxyEnv {
+		v := &env.ProxyEnv[i]
+		if strings.EqualFold(v.Name, "NO_PROXY") {
+			v.Value = r.Text(v.Value)
+			continue
+		}
+		v.Value = r.URLString(security.ProxyValue(v.Value))
+	}
 }
 
 func redactHop(h *observe.Hop, r *security.Redactor) {

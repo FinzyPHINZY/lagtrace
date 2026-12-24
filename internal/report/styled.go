@@ -120,6 +120,9 @@ func RenderStyled(run *observe.Run, redactor *security.Redactor, o StyledOptions
 	if h := firstMultiAttempt(copyRun); h != nil {
 		writeAttempts(&b, h)
 	}
+	if o.Verbose {
+		writeEnvironment(&b, copyRun.Environment)
+	}
 	if len(copyRun.Findings) > 0 {
 		b.WriteByte('\n')
 		writeFindingsBox(&b, p, copyRun.Findings, o.Width)

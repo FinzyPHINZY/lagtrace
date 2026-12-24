@@ -12,7 +12,7 @@ import (
 )
 
 func TestHumanGoldens(t *testing.T) {
-	for _, name := range []string{"success", "tls_failure", "multi_sample", "quiet", "non_tty"} {
+	for _, name := range []string{"success", "tls_failure", "multi_sample", "quiet", "non_tty", "environment_verbose"} {
 		t.Run(name, func(t *testing.T) {
 			run := testRun()
 			opts := HumanOptions{Bars: true, Width: 80}
@@ -37,6 +37,9 @@ func TestHumanGoldens(t *testing.T) {
 				run.Findings = []observe.Finding{{Summary: "First-byte wait dominates", Severity: "warning", Confidence: "high", Next: []string{"Try more samples"}}}
 			case "non_tty":
 				opts.Bars = false
+			case "environment_verbose":
+				opts.Verbose = true
+				run.Environment = testEnvironment()
 			}
 			var got bytes.Buffer
 			if err := WriteHuman(&got, run, security.NewRedactor(nil, nil), opts); err != nil {
