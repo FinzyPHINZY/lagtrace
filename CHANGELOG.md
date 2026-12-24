@@ -9,10 +9,12 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 - `lagtrace dns <name>` asks this computer's configured DNS servers directly and shows the records, TTLs, CNAME chain, timing and which server answered. It supports A, AAAA, CNAME, MX, TXT, NS, SOA, PTR, SRV and CAA, `--reverse` for IP addresses and `--resolver` for a specific server. JSON output follows the new `api/schema/dns-v1.json`.
 - `lagtrace dns --compare-resolvers` asks 2 to 5 DNS servers in parallel and points out where their answers differ.
 - `lagtrace dns` also runs this computer's normal address lookup, and warns when it disagrees with the DNS server.
+- The local lab has DNS failure scenarios for `lagtrace dns`.
 - `lagtrace tls <host[:port]>` checks a server's certificate and TLS settings without sending an HTTP request: trust, the chain the server sent, expiry, TLS version, cipher and ALPN. It exits 1 when the certificate is not trusted, and reports when a server asks for a client certificate. JSON output follows the new `api/schema/tls-v1.json`.
 
 ### Fixed
 
+- A TCP connect that timed out could be reported as a generic connection failure on a busy computer, because the dialer can report its deadline just before the context does.
 - HTTP/2 responses that arrived almost instantly could be reported without a request write phase, and the live view could show its phases out of order.
 
 ## [1.1.2] - 2026-12-18

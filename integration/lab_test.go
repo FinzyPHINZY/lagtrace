@@ -75,6 +75,12 @@ func TestLabScenarios(t *testing.T) {
 		{"broken-ipv6", []string{"diagnose", "--resolver", "127.0.0.1:15353", "http://broken.lab:18086/"}, "ip.family_fallback"},
 		{"redirect-chain", []string{"diagnose", "http://127.0.0.1:18087/"}, "redirect.overhead"},
 		{"tls-expiring-cert", []string{"tls", "--cacert", caPath, "127.0.0.1:18084"}, "tls.expiring"},
+		{"dns-missing", []string{"dns", "--resolver", "127.0.0.1:15353", "missing.lab"}, "dns.name_not_found"},
+		{"dns-servfail", []string{"dns", "--resolver", "127.0.0.1:15353", "servfail.lab"}, "dns.server_failure"},
+		{"dns-silent", []string{"dns", "--resolver", "127.0.0.1:15353", "--timeout", "1s", "silent.lab"}, "dns.no_response"},
+		{"dns-loop", []string{"dns", "--resolver", "127.0.0.1:15353", "loop.lab"}, "dns.cname_loop"},
+		{"dns-slow", []string{"dns", "--resolver", "127.0.0.1:15353", "--type", "A", "slow.lab"}, "dns.slow"},
+		{"dns-no-records", []string{"dns", "--resolver", "127.0.0.1:15353", "--type", "MX", "broken.lab"}, "dns.no_records"},
 		{"tls-wrong-host", []string{"tls", "--cacert", caPath, "127.0.0.1:18085"}, "tls.verify_failed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

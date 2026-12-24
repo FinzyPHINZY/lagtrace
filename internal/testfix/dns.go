@@ -140,9 +140,24 @@ func dnsRecords(q dns.Question, answer DNSAnswer) []dns.RR {
 	return result
 }
 
+// Windows can reserve a port range for one protocol only, so alternate which
+// protocol picks the port.
 func listenDNSPair() (net.Listener, net.PacketConn, error) {
 	var lastErr error
-	for range 10 {
+	for attempt := range 20 {
+		if attempt%2 == 1 {
+			udp, err := net.ListenPacket("udp4", "127.0.0.1:0")
+			if err != nil {
+				return nil, nil, err
+			}
+			tcp, err := net.Listen("tcp4", udp.LocalAddr().String())
+			if err == nil {
+				return tcp, udp, nil
+			}
+			_ = udp.Close()
+			lastErr = err
+			continue
+		}
 		tcp, err := net.Listen("tcp4", "127.0.0.1:0")
 		if err != nil {
 			return nil, nil, err

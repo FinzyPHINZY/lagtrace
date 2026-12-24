@@ -220,7 +220,7 @@ func TestTLSConnectTimeout(t *testing.T) {
 	addr := testfix.BlackholeAddr(t)
 	report := TLS(context.Background(), TLSSpec{Host: "localhost", Port: 443, ConnectTo: addr.String(), Timeout: 300 * time.Millisecond})
 	if report.Status != "failed" || report.Error == nil || report.Error.Category != observe.ErrorConnectTimeout {
-		t.Fatalf("status %s error %#v", report.Status, report.Error)
+		t.Fatalf("status %s error %#v attempts %+v total %v", report.Status, report.Error, report.ConnectAttempts, report.Phases[observe.PhaseTotal].DurationNS)
 	}
 }
 

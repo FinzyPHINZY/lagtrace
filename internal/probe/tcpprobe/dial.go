@@ -231,16 +231,21 @@ func aggregateError(attempts []observe.ConnectAttempt) observe.ErrorCategory {
 	if len(attempts) == 0 {
 		return observe.ErrorConnectFailure
 	}
-	allRefused, allUnreachable := true, true
+	allRefused, allUnreachable, allTimeout := true, true, true
 	for _, attempt := range attempts {
 		allRefused = allRefused && attempt.Outcome == observe.ConnectRefused
 		allUnreachable = allUnreachable && attempt.Outcome == observe.ConnectUnreachable
+		allTimeout = allTimeout && attempt.Outcome == observe.ConnectTimeout
 	}
 	if allRefused {
 		return observe.ErrorConnectRefused
 	}
 	if allUnreachable {
 		return observe.ErrorConnectUnreachable
+	}
+	// The dialer can report its deadline before the context does.
+	if allTimeout {
+		return observe.ErrorConnectTimeout
 	}
 	return observe.ErrorConnectFailure
 }
