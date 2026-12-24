@@ -60,7 +60,7 @@ The network was fine. The connection and handshake took milliseconds, and the se
 
 **An API works on a laptop but fails in a container.** ◐ *Partially supported.* Run the same command with `--format json` in both environments. The reports show the resolved addresses, IPv4/IPv6 attempts, proxy use and the exact phase that failed, so the difference between the two environments becomes visible.
 
-**A custom domain breaks after a DNS or certificate change.** ◐ *Partially supported.* `diagnose` reports DNS answers, the certificate's SANs and expiry, and trust or hostname verification failures, all without turning verification off. `lagtrace tls` checks just the certificate, without sending a request.
+**A custom domain breaks after a DNS or certificate change.** ✅ *Supported today.* `lagtrace dns` shows which DNS server answered, the records, their TTLs and any CNAME chain. With `--compare-resolvers` it shows whether several resolvers agree, and it warns when the computer's own lookup differs from DNS. `lagtrace tls` checks the certificate's trust, names and expiry without sending a request. `diagnose` reports the same DNS answers and certificate checks during a real request, all without turning verification off.
 
 ## Engineering highlights
 
