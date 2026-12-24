@@ -4,6 +4,8 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-24
+
 ### Added
 
 - `lagtrace dns <name>` asks this computer's configured DNS servers directly and shows the records, TTLs, CNAME chain, timing and which server answered. It supports A, AAAA, CNAME, MX, TXT, NS, SOA, PTR, SRV and CAA, `--reverse` for IP addresses and `--resolver` for a specific server. JSON output follows the new `api/schema/dns-v1.json`.
@@ -59,7 +61,8 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 - Local integration lab.
 - Installation through Homebrew, Scoop, `.deb` and `.rpm` packages, `install.sh`, `install.ps1`, `go install` and GitHub Releases archives with checksums, signatures and SBOMs.
 
-[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.0.0...v1.1.0
