@@ -36,7 +36,7 @@ func evaluate(base, cand *observe.Run, rows []observe.CompareRow, timing []obser
 			explanation += " The targets are different hosts, so this is expected."
 		}
 		var causes []string
-		for id, label := range map[string]string{"env.dns_servers": "DNS servers", "env.dns_search": "search domains", "env.dns_ndots": "ndots setting", "env.hosts_entry": "hosts file entry"} {
+		for id, label := range map[string]string{"env.dns_servers": "DNS server list", "env.dns_search": "search domain list", "env.dns_ndots": "ndots setting", "env.hosts_entry": "hosts file entry"} {
 			if _, ok := changed[id]; ok {
 				causes = append(causes, label)
 				ids = append(ids, id)
@@ -44,7 +44,7 @@ func evaluate(base, cand *observe.Run, rows []observe.CompareRow, timing []obser
 		}
 		if len(causes) > 0 {
 			sort.Strings(causes)
-			explanation += " The two machines also use different " + strings.Join(causes, ", ") + ", which can explain it."
+			explanation += " The two machines also use a different " + joinAnd(causes) + ", which can explain it."
 		}
 		findings = append(findings, finding("compare.dns_differs", severity, "high", "DNS answers differ", explanation, ids))
 	}
@@ -174,6 +174,13 @@ func fields(changed map[string]observe.CompareRow, ids []string) string {
 		}
 	}
 	return strings.Join(names, ", ")
+}
+
+func joinAnd(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
 func rank(severity string) int {

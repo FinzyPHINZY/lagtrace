@@ -158,7 +158,7 @@ func TestDNSDiffersWithEnvironment(t *testing.T) {
 	if ids != "compare.dns_differs,compare.environment_differs" {
 		t.Fatalf("findings %s", ids)
 	}
-	if !strings.Contains(findings[0].Explanation, "DNS servers") || findings[0].Severity != "warning" || findings[1].Severity != "info" {
+	if !strings.Contains(findings[0].Explanation, "a different DNS server list, which") || findings[0].Severity != "warning" || findings[1].Severity != "info" {
 		t.Fatalf("finding %+v", findings[0])
 	}
 }
