@@ -4,6 +4,8 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-01
+
 ### Added
 
 - `lagtrace compare --baseline <report|url> --candidate <report|url>` puts two diagnose runs side by side: the result, the computer's DNS, proxy and route setup, the median of each phase, DNS answers, TLS and HTTP. It reports what changed with `compare.*` findings and exits 1 when one is a warning or an error. Each side can be a saved JSON report, stdin or a URL measured now. JSON output follows the new `api/schema/compare-v1.json`.
@@ -68,7 +70,8 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 - Local integration lab.
 - Installation through Homebrew, Scoop, `.deb` and `.rpm` packages, `install.sh`, `install.ps1`, `go install` and GitHub Releases archives with checksums, signatures and SBOMs.
 
-[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/FinzyPHINZY/lagtrace/compare/v1.1.0...v1.1.1
