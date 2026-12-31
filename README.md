@@ -58,7 +58,7 @@ The network was fine. The connection and handshake took milliseconds, and the se
 
 **A deploy makes checkout slow.** ✅ *Supported today.* Run `lagtrace diagnose` against the checkout endpoint. If DNS, TCP and TLS are unchanged but first-byte wait jumped from 80 ms to 900 ms, the regression is on the server or its upstream path, not the network. Use `--samples 10` to see whether it persists on warm connections.
 
-**An API works on a laptop but fails in a container.** ◐ *Partially supported.* Run the same command with `--format json` in both environments. The reports show the resolved addresses, IPv4/IPv6 attempts, proxy use and the exact phase that failed, so the difference between the two environments becomes visible.
+**An API works on a laptop but fails in a container.** ✅ *Supported today.* Save a report on the laptop with `lagtrace diagnose -o laptop.json`, then run `lagtrace compare --baseline laptop.json --candidate <url>` inside the container. It shows which phase failed or slowed down, and whether the two sides used different DNS servers, search domains, hosts entries, proxy variables or routes. `lagtrace doctor` checks each side's setup on its own. See the [container walkthrough](guide/container.md).
 
 **A custom domain breaks after a DNS or certificate change.** ✅ *Supported today.* `lagtrace dns` shows which DNS server answered, the records, their TTLs and any CNAME chain. With `--compare-resolvers` it shows whether several resolvers agree, and it warns when the computer's own lookup differs from DNS. `lagtrace tls` checks the certificate's trust, names and expiry without sending a request. `diagnose` reports the same DNS answers and certificate checks during a real request, all without turning verification off.
 
