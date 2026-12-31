@@ -13,3 +13,16 @@ services:
       LAB_CA_OUT: /out/ca.pem
     volumes:
       - ./bin:/out
+    networks:
+      default:
+        aliases:
+          - split.lab
+  client:
+    profiles: ["client"]
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    image: lagtrace-lab-client:dev
+    pull_policy: never
+    volumes:
+      - ./bin:/out

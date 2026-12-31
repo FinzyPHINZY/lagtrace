@@ -40,6 +40,14 @@ func TestLabScenarios(t *testing.T) {
 		t.Fatalf("build lab: %v\n%s", err, output)
 	}
 	t.Cleanup(func() { _ = os.Remove(labBinary) })
+	clientBinary := filepath.Join(binDir, "lagtrace")
+	buildClient := exec.Command("go", "build", "-o", clientBinary, "./cmd/lagtrace")
+	buildClient.Dir = ".."
+	buildClient.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if output, err := buildClient.CombinedOutput(); err != nil {
+		t.Fatalf("build lagtrace for the client container: %v\n%s", err, output)
+	}
+	t.Cleanup(func() { _ = os.Remove(clientBinary) })
 	compose := func(args ...string) *exec.Cmd {
 		return exec.Command("docker", append([]string{"compose", "-f", filepath.Join(labDir, "docker-compose.yml")}, args...)...)
 	}
@@ -111,4 +119,34 @@ func TestLabScenarios(t *testing.T) {
 			t.Fatalf("wanted %s, got %s\n%s", tc.rule, strings.Join(found, ", "), output)
 		})
 	}
+	t.Run("container-dns", func(t *testing.T) {
+		hostReport := filepath.Join(binDir, "host.json")
+		t.Cleanup(func() { _ = os.Remove(hostReport) })
+		if output, err := binaryCommand("diagnose", "--resolver", "127.0.0.1:15353", "--samples", "3", "--format", "json", "-o", hostReport, "http://split.lab:18082/").CombinedOutput(); err != nil {
+			t.Fatalf("diagnose on the host: %v\n%s", err, output)
+		}
+		if output, err := compose("--profile", "client", "build", "client").CombinedOutput(); err != nil {
+			t.Fatalf("build the client image: %v\n%s", err, output)
+		}
+		run := compose("--profile", "client", "run", "--rm", "-T", "client", "compare", "--baseline", "/out/host.json", "--candidate", "http://split.lab:18082/", "--format", "json")
+		output, _ := run.Output()
+		if code := run.ProcessState.ExitCode(); code != 1 {
+			t.Fatalf("compare in the container exited %d\n%s", code, output)
+		}
+		var doc struct {
+			Findings []struct {
+				RuleID string `json:"rule_id"`
+			} `json:"findings"`
+		}
+		if err := json.Unmarshal(output, &doc); err != nil {
+			t.Fatalf("invalid JSON: %v\n%s", err, output)
+		}
+		found := map[string]bool{}
+		for _, finding := range doc.Findings {
+			found[finding.RuleID] = true
+		}
+		if !found["compare.dns_differs"] || !found["compare.environment_differs"] {
+			t.Fatalf("findings %v\n%s", found, output)
+		}
+	})
 }

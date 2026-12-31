@@ -213,7 +213,7 @@ func startDNS(ctx context.Context) {
 			_ = w.WriteMsg(response)
 			return
 		}
-		if q.Name != "slow.lab." && q.Name != "broken.lab." {
+		if q.Name != "slow.lab." && q.Name != "broken.lab." && q.Name != "split.lab." {
 			response.Rcode = dns.RcodeNameError
 			_ = w.WriteMsg(response)
 			return

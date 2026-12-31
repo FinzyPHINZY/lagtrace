@@ -27,5 +27,20 @@ Stop it with `docker compose -f examples/lab/docker-compose.yml down`.
 | Slow DNS answer, DNS only | `lagtrace dns --resolver 127.0.0.1:15353 --type A slow.lab` | `dns.slow` |
 | Name without the requested record type | `lagtrace dns --resolver 127.0.0.1:15353 --type MX broken.lab` | `dns.no_records` |
 | Certificate check only, wrong host | `lagtrace tls --cacert examples/lab/bin/ca.pem 127.0.0.1:18085` | `tls.verify_failed` |
+| Name that resolves differently in a container | See [below](#container-dns) | `compare.dns_differs` |
 
 Use `--format json` to inspect the exact `rule_id` and evidence IDs. At startup the lab creates one throwaway CA, signs every HTTPS fixture certificate with it, and writes the CA certificate to `examples/lab/bin/ca.pem`. Pass it with `--cacert` so certificates are fully verified and no `--insecure` is needed; the wrong-host scenario still fails verification because its certificate names a different host. The CA changes on every restart. The DNS fixture is implemented in the lab binary, with records mirrored in `dns/Corefile`, so the lab does not pull a CoreDNS image.
+
+## Container DNS
+
+The lab container is also reachable as `split.lab` through Docker's embedded DNS, while the lab DNS server answers `127.0.0.1` for the same name. Measure from the host, then compare from a client container on the lab network:
+
+```sh
+CGO_ENABLED=0 go build -o examples/lab/bin/lagtrace ./cmd/lagtrace
+examples/lab/bin/lagtrace diagnose --resolver 127.0.0.1:15353 --samples 3 --format json -o examples/lab/bin/host.json http://split.lab:18082/
+docker compose -f examples/lab/docker-compose.yml --profile client build client
+docker compose -f examples/lab/docker-compose.yml --profile client run --rm client \
+  compare --baseline /out/host.json --candidate http://split.lab:18082/
+```
+
+The comparison exits 1 with `compare.dns_differs` and `compare.environment_differs`: the container used Docker's DNS server at `127.0.0.11`, with a different `ndots`, and got the lab container's own address. See [works on my laptop, fails in a container](../../guide/container.md).

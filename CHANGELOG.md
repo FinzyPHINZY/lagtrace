@@ -4,6 +4,13 @@ All notable changes to lagtrace are documented here, following [Keep a Changelog
 
 ## [Unreleased]
 
+### Added
+
+- `lagtrace compare --baseline <report|url> --candidate <report|url>` puts two diagnose runs side by side: the result, the computer's DNS, proxy and route setup, the median of each phase, DNS answers, TLS and HTTP. It reports what changed with `compare.*` findings and exits 1 when one is a warning or an error. Each side can be a saved JSON report, stdin or a URL measured now. JSON output follows the new `api/schema/compare-v1.json`.
+- `lagtrace doctor` checks this computer's DNS servers, local DNS service, search domains, hosts file, proxy variables, IPv4 and IPv6 routes and certificate store, without sending any traffic. It exits 1 when a check fails. JSON output follows the new `api/schema/doctor-v1.json`.
+- Diagnose reports include an optional `run.environment` section with the DNS servers, search domains, `ndots`, the hosts file entry for the target, proxy variables (without passwords), routes and certificate source. `--verbose` shows it in the terminal.
+- A "works on my laptop, fails in a container" guide, and a lab scenario where a name resolves differently in a container.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added
