@@ -66,3 +66,33 @@ Search domains and hosts entries can name internal hosts. Check them before you 
 | `failed` | The server answered with another error code. |
 
 The `authenticated_data` flag is what the server claimed. lagtrace does not validate DNSSEC.
+
+## `lagtrace compare`
+
+`lagtrace compare --format json` follows [compare-v1.json](../api/schema/compare-v1.json) and sets `kind` to `"compare"`.
+
+| Path | Meaning |
+|---|---|
+| `baseline`, `candidate` | `source` (`file` or `live`), `location` (the file path, `stdin` or the redacted URL), and `report`, the full diagnose report of that side after redaction. |
+| `rows[]` | One compared fact: `id` (such as `dns.addrs`), `area`, `field`, the `baseline` and `candidate` values, and `state`: `same`, `changed` or `not_recorded`. A value is a string, a list of strings, or `null` when that report doesn't have it. |
+| `timing[]` | Per phase: both medians, minimums and maximums, `delta_ns`, `ratio`, `notable`, and `confidence`: `high`, `low` (one side measured the phase once) or `not_measured`. |
+| `findings[]` | `compare.*` findings in the same shape as diagnose findings. Evidence IDs are row IDs or `timing.<phase>`. |
+
+See [comparing two runs](compare.md) for the rules.
+
+## `lagtrace doctor`
+
+`lagtrace doctor --format json` follows [doctor-v1.json](../api/schema/doctor-v1.json) and sets `kind` to `"doctor"`. `environment` has the same shape as `run.environment` above, with `hosts_entry` set to `null` because there is no target. `checks[]` lists each check with a stable `id`, a `status` (`ok`, `info`, `warn` or `fail`), a `summary` and a `detail`.
+
+| Check ID | What it looks at |
+|---|---|
+| `doctor.dns_servers` | The configured DNS servers. Fails when there are none or the configuration can't be read. |
+| `doctor.dns_stub` | Whether a local service answers DNS, such as systemd-resolved or Docker's embedded DNS. |
+| `doctor.dns_search` | Search domains and `ndots`. Warns when `ndots` is 5 or more with search domains. |
+| `doctor.hosts_file` | The hosts file and its number of entries. Fails when it exists but can't be read. |
+| `doctor.proxy` | Proxy variables. Warns about `ALL_PROXY`, SOCKS proxies, and upper- and lower-case variables that differ. |
+| `doctor.routes` | IPv4 and IPv6 routes. Warns when one is missing, fails when both are. |
+| `doctor.ca_store` | Whether the system certificate store loads. |
+| `doctor.capabilities` | The platform and what lagtrace supports on it. |
+
+The command exits 1 when any check has status `fail`.

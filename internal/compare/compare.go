@@ -31,7 +31,6 @@ var runFacts = []fact{
 	{"run", "tool_version", func(r *observe.Run) any { return r.Tool.Version }},
 	{"run", "os", func(r *observe.Run) any { return r.Vantage.OS }},
 	{"run", "arch", func(r *observe.Run) any { return r.Vantage.Arch }},
-	{"run", "host", func(r *observe.Run) any { return r.Vantage.HostnameHash }},
 }
 
 var envFacts = []struct {

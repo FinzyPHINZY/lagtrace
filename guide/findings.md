@@ -30,4 +30,6 @@ Findings are evidence summaries, not root-cause claims. Each has a stable `rule_
 | `http.status` | Final HTTP status is outside 2xx/3xx | A non-2xx status alone does not fail the run. Set `--expect-status` for an assertion. |
 | `proxy.in_path` | Request used a proxy | Client timings include the configured proxy path. Compare with a direct route if authorized. |
 
+`lagtrace compare` has its own `compare.*` rules, listed in [comparing two runs](compare.md#findings). `lagtrace doctor` reports checks, not findings; see [the JSON schema](json-schema.md#lagtrace-doctor).
+
 For example, a 1.2 s first-byte wait in the [lab](../examples/lab/README.md) yields `ttfb.dominant` with evidence IDs for the `ttfb_wait` and `total` observations. It supports a delay after request write; it cannot identify a database query or a particular upstream service.

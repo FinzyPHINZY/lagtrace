@@ -69,7 +69,7 @@ The network was fine. The connection and handshake took milliseconds, and the se
 - **Evidence-linked findings.** Each finding has a stable rule ID and version, severity, confidence, the observation IDs that support it, its limitations, and next steps. There are no opaque scores.
 - **Safe by default.** TLS verification is on unless explicitly disabled, and `--insecure` runs are visibly marked. Credentials in URLs, headers and error messages are redacted before output. Hostile server strings are escaped so they cannot inject terminal control sequences. Unsafe HTTP methods require `--allow-unsafe`.
 - **A stable machine contract.** `--format json` emits a versioned [JSON Schema](api/schema/v1.json) document with integer-nanosecond timings, suitable for scripts and CI.
-- **Tested like infrastructure.** Unit tests run against local DNS, TLS, HTTP/2 and proxy fixtures, with goroutine-leak, cancellation and resource checks. A Docker lab reproduces seven real failure modes. CI runs on Linux, macOS and Windows.
+- **Tested like infrastructure.** Unit tests run against local DNS, TLS, HTTP/2 and proxy fixtures, with goroutine-leak, cancellation and resource checks. A Docker lab reproduces sixteen failure scenarios. CI runs on Linux, macOS and Windows.
 - **Live in the terminal, plain in scripts.** Interactive terminals watch the waterfall fill in phase by phase, then get a styled report. Pipes, files and JSON output stay plain and stable.
 - **Lightweight.** A `diagnose` run takes about 10 ms and 10 MiB of memory on local HTTP targets, and about 20 ms and 14 MiB over HTTPS ([measurements](guide/performance.md)).
 - **Local-first.** A single static Go binary with no account, telemetry or hosted service, distributed through Homebrew, Scoop, `.deb`/`.rpm`, install scripts and `go install`.
@@ -120,11 +120,13 @@ lagtrace dns example.com --type MX,TXT                           # DNS records, 
 lagtrace dns example.com --compare-resolvers 1.1.1.1,8.8.8.8     # do two resolvers agree?
 lagtrace tls example.com                                         # certificate and TLS check, no request sent
 lagtrace tls 192.0.2.10:8443 --sni api.example.com               # check one server directly
+lagtrace compare --baseline laptop.json --candidate https://api.example.com/orders   # what differs here?
+lagtrace doctor                                                  # this computer's DNS, proxy and route setup
 ```
 
 In an interactive terminal the waterfall fills in live as each phase completes, then settles into the final report. Pipes, files, `--quiet`, `TERM=dumb` and `--format json` get plain, script-friendly output; `NO_COLOR` keeps the live view without color.
 
-Try every finding locally with the [diagnostic lab](examples/lab/README.md): slow first byte, slow DNS, slow TLS, an expiring certificate, a wrong hostname, a broken IPv6 address and a redirect chain.
+Try every finding locally with the [diagnostic lab](examples/lab/README.md): slow first byte, slow DNS, slow TLS, an expiring certificate, a wrong hostname, a broken IPv6 address, a redirect chain and a name that resolves differently in a container.
 
 ## Checking DNS
 
@@ -139,6 +141,14 @@ The DNS queries skip the hosts file, search domains, per-domain VPN resolvers on
 ## Checking a certificate
 
 `lagtrace tls <host[:port]>` connects, completes a TLS handshake and stops there. It shows whether the certificate is trusted, the chain the server sent, when each certificate expires, and the negotiated TLS version, cipher and ALPN. A certificate that isn't trusted still has its whole chain printed, and the command exits 1, so it works as a check in scripts. If the server asks for a client certificate, the report says so and whether the connection was rejected. Revocation is not checked. The command connects directly and notes when a configured proxy was skipped.
+
+## Comparing two runs
+
+`lagtrace compare --baseline X --candidate Y` puts two `diagnose` runs side by side. Each side is a saved report from `diagnose --format json -o`, `-` for stdin, or a URL to measure now with the usual request flags (3 samples by default). It shows the median of each phase, then the facts that changed: the result, DNS answers, the address family, TLS, HTTP, redirects, and the computer's DNS servers, search domains, proxy variables and routes. A timing change counts only when the medians differ by at least 20 ms and 1.5 times and the samples don't overlap. Findings explain the likely cause, such as a different DNS server, and the command exits 1 when any of them is a warning or an error. See [comparing two runs](guide/compare.md) and the [container walkthrough](guide/container.md).
+
+## Checking this computer
+
+`lagtrace doctor` checks the setup that most often makes one computer behave differently from another, without sending any traffic: DNS servers, a local DNS service such as Docker's or systemd-resolved, search domains and `ndots`, the hosts file, proxy variables, IPv4 and IPv6 routes, and the certificate store. Each check is `ok`, `info`, `warn` or `fail`, and the command exits 1 when one fails. `--quiet` shows only warnings and failures.
 
 ## Reading the waterfall
 
@@ -158,11 +168,13 @@ Global output flags: `--format human|json`, `-o, --output`, `-v, --verbose`, `-q
 
 `lagtrace tls` accepts `--timeout` (10s), `--ipv4`, `--ipv6`, `--resolver`, `--connect-to`, `--sni`, `--cacert`, `--cert`, `--key`, `--insecure` and the global output flags.
 
+`lagtrace compare` takes `--baseline` and `--candidate`, the `diagnose` request flags for live sides (`--samples` defaults to 3), and the global output flags. `lagtrace doctor` takes only the global output flags.
+
 ## JSON and exit codes
 
-`lagtrace diagnose --format json <url>` writes one schema v1 document. It includes the method, per-sample hops, phase observations in integer nanoseconds, aggregates, and findings with evidence IDs. The [schema](api/schema/v1.json) is the machine contract; see the [field reference](guide/json-schema.md). `lagtrace dns` and `lagtrace tls` have their own schemas ([dns](api/schema/dns-v1.json), [tls](api/schema/tls-v1.json)), marked with `"kind": "dns"` and `"kind": "tls"`. `-o report.json` writes with mode `0600` on Unix.
+`lagtrace diagnose --format json <url>` writes one schema v1 document. It includes the method, per-sample hops, phase observations in integer nanoseconds, aggregates, and findings with evidence IDs. The [schema](api/schema/v1.json) is the machine contract; see the [field reference](guide/json-schema.md). `lagtrace dns`, `tls`, `compare` and `doctor` have their own schemas ([dns](api/schema/dns-v1.json), [tls](api/schema/tls-v1.json), [compare](api/schema/compare-v1.json), [doctor](api/schema/doctor-v1.json)), marked with `"kind"`. Diagnose reports also record the computer's DNS, proxy and route setup in `run.environment`. `-o report.json` writes with mode `0600` on Unix.
 
-Exit codes: `0` success, `1` diagnostic failure or status expectation mismatch, `2` invalid input, `3` internal error, `130` interruption. A non-2xx HTTP status alone is evidence and does not cause exit 1. A partial report is emitted on diagnostic failure and interruption.
+Exit codes: `0` success, `1` diagnostic failure, status expectation mismatch, a `compare` warning or a failed `doctor` check, `2` invalid input, `3` internal error, `130` interruption. A non-2xx HTTP status alone is evidence and does not cause exit 1. A partial report is emitted on diagnostic failure and interruption.
 
 ## More
 
