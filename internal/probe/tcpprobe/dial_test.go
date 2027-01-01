@@ -160,7 +160,7 @@ func TestDialRefusedMovesOnImmediately(t *testing.T) {
 
 func TestDialAllRefused(t *testing.T) {
 	requireLoopbackAlias(t)
-	first := closedPort(t)
+	first := testfix.RefusedAddr(t)
 	second := netip.MustParseAddr("127.0.0.2")
 	_, attempts, errInfo := Dial(context.Background(), observe.NewClock(), &observe.IDGen{}, []netip.Addr{first.Addr(), second}, uint16(first.Port()), Options{Family: dnsprobe.FamilyIPv4})
 	if errInfo == nil || errInfo.Category != observe.ErrorConnectRefused {
@@ -207,13 +207,6 @@ func listen4(t *testing.T) *net.TCPListener {
 	return l
 }
 
-func closedPort(t *testing.T) netip.AddrPort {
-	t.Helper()
-	l := listen4(t)
-	ap := l.Addr().(*net.TCPAddr).AddrPort()
-	_ = l.Close()
-	return ap
-}
 func equalAddrs(a, b []netip.Addr) bool {
 	if len(a) != len(b) {
 		return false

@@ -181,12 +181,7 @@ func TestTLSClientCertificateRejectedInTLS12(t *testing.T) {
 }
 
 func TestTLSConnectionFailures(t *testing.T) {
-	refused, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	refusedAddr := refused.Addr().String()
-	_ = refused.Close()
+	refusedAddr := testfix.RefusedAddr(t).String()
 	silent, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
