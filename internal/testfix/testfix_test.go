@@ -231,9 +231,14 @@ func TestRefusedAddr(t *testing.T) {
 	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "refused") {
 		t.Fatalf("dial %s: %v, want connection refused", addr, err)
 	}
-	l, err := net.Listen("tcp4", addr.String())
-	if err == nil {
-		_ = l.Close()
-		t.Fatalf("listened on %s, want the port held", addr)
+	for range 200 {
+		l, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = l.Close() })
+		if l.Addr().String() == addr.String() {
+			t.Fatalf("a new listener was given the held port %s", addr)
+		}
 	}
 }
