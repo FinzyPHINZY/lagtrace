@@ -1,25 +1,27 @@
 package testfix
 
 import (
+	"net"
 	"net/netip"
-	"syscall"
 	"testing"
 )
 
 func RefusedAddr(t *testing.T) netip.AddrPort {
 	t.Helper()
-	addr, release, err := boundSocket()
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
-		t.Fatalf("bind a socket without listening: %v", err)
+		t.Fatal(err)
 	}
-	t.Cleanup(release)
-	return addr
-}
-
-func loopbackAddr(sa syscall.Sockaddr) (netip.AddrPort, bool) {
-	in4, ok := sa.(*syscall.SockaddrInet4)
-	if !ok {
-		return netip.AddrPort{}, false
+	defer listener.Close()
+	client, err := net.DialTCP("tcp4", nil, listener.Addr().(*net.TCPAddr))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return netip.AddrPortFrom(netip.AddrFrom4(in4.Addr), uint16(in4.Port)), true
+	t.Cleanup(func() { _ = client.Close() })
+	server, err := listener.AcceptTCP()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Close() })
+	return client.LocalAddr().(*net.TCPAddr).AddrPort()
 }
