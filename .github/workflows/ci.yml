@@ -14,7 +14,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-15-intel, windows-latest]
         go: [stable]
+        include:
+          - os: ubuntu-latest
+            go: "1.23"
     runs-on: ${{ matrix.os }}
+    env:
+      GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v6
