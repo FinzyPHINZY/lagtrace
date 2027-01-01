@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -156,12 +155,7 @@ func TestProgressRedirectAndRetry(t *testing.T) {
 }
 
 func TestProgressFailureCarriesError(t *testing.T) {
-	l, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := l.Addr().String()
-	_ = l.Close()
+	addr := testfix.RefusedAddr(t).String()
 	u, _ := url.Parse("http://" + addr + "/")
 	rec := &recorder{}
 	run := runLocal(context.Background(), progressSpec(u, rec))

@@ -221,3 +221,19 @@ func TestBlackhole(t *testing.T) {
 		t.Fatalf("dial %s: %v", addr, err)
 	}
 }
+
+func TestRefusedAddr(t *testing.T) {
+	addr := RefusedAddr(t)
+	c, err := net.DialTimeout("tcp4", addr.String(), 5*time.Second)
+	if c != nil {
+		_ = c.Close()
+	}
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "refused") {
+		t.Fatalf("dial %s: %v, want connection refused", addr, err)
+	}
+	l, err := net.Listen("tcp4", addr.String())
+	if err == nil {
+		_ = l.Close()
+		t.Fatalf("listened on %s, want the port held", addr)
+	}
+}

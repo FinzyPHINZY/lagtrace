@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -71,12 +70,7 @@ func TestLiveSuccessPrintsStyledReport(t *testing.T) {
 }
 
 func TestLiveFinishesWithoutPhaseEvents(t *testing.T) {
-	l, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := l.Addr().String()
-	_ = l.Close()
+	addr := testfix.RefusedAddr(t).String()
 	u, _ := url.Parse("http://" + addr + "/")
 	run, _, out, took := startLive(t, liveSpec(u, security.NewRedactor(nil, nil)), idleInput(t))
 	if took > 2*time.Second || run.Status != "failed" {
